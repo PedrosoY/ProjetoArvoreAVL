@@ -89,6 +89,17 @@ public sealed class VisaoArvore : FrameworkElement
     }
 
     /// <summary>Mostra um quadro na hora, sem animar e descartando o que estava na fila.</summary>
+    /// <summary>Vai até o quadro animando a partir do que está na tela (usado pelas setas e pelo histórico).</summary>
+    public void IrPara(Quadro quadro)
+    {
+        Parar();
+        _fila.Clear();
+        _segurando = false;
+        _fila.Enqueue(quadro);
+        ProximoQuadro();
+        Iniciar();
+    }
+
     public void MostrarFixo(Quadro quadro)
     {
         Parar();
@@ -218,7 +229,7 @@ public sealed class VisaoArvore : FrameworkElement
         double maxY = _para.Values.Max(p => p.Y) + Raio;
         double zx = (ActualWidth - 60) / (maxX - minX);
         double zy = (ActualHeight - MargemTopo - 70) / (maxY + Raio);
-        _zoomPara = Math.Clamp(Math.Min(zx, zy), 0.25, 1.15);
+        _zoomPara = Math.Clamp(Math.Min(zx, zy), 0.25, 1.6);
         _panPara = default;
     }
 

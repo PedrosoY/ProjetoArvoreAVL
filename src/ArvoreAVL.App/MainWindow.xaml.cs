@@ -15,6 +15,9 @@ public enum Categoria { Insercao, Remocao, Rotacao, Busca, Info, Erro }
 /// A cor do pontinho vem da categoria e do tema (ver MainWindow.xaml).</summary>
 public sealed class EntradaRegistro
 {
+    /// <summary>Nome da operação (ex.: "Inserir 30"); só aparece no primeiro passo de cada operação.</summary>
+    public string? Grupo { get; init; }
+    public int Numero { get; init; }
     public Categoria Categoria { get; init; }
     public string Texto { get; init; } = "";
     public Quadro? Quadro { get; init; }
@@ -26,6 +29,9 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<EntradaRegistro> _registro = new();
     private readonly Random _sorteio = new();
     private bool _ignorarSelecao;
+    private int _indice = -1;          // passo do histórico na tela; -1 = árvore atual
+    private string? _grupoPendente;    // título da operação que está começando
+    private bool VendoHistorico => _indice >= 0;
 
     public MainWindow()
     {
@@ -33,13 +39,14 @@ public partial class MainWindow : Window
         ListaRegistro.ItemsSource = _registro;
         Visao.LegendaMudou += texto => TextoPasso.Text = texto;
         SourceInitialized += (_, _) => BarraDeTituloEscura(true);
-        Loaded += (_, _) => { AtualizarResumo(); Visao.MostrarFixo(QuadroAtual("")); CampoValor.Focus(); };
+        Loaded += (_, _) => { AtualizarResumo(); AtualizarSetas(); Visao.MostrarFixo(QuadroAtual("")); CampoValor.Focus(); };
     }
 
     // ---------- Operações ----------
 
     private void Inserir(int valor)
     {
+        _grupoPendente = $"Inserir {valor}";
         var r = _arvore.Inserir(valor);
         if (!r.Sucesso) { Avisar(r.Mensagem); Registrar(Categoria.Erro, r.Mensagem, QuadroAtual(r.Mensagem)); return; }
         Reproduzir(r);
@@ -47,6 +54,7 @@ public partial class MainWindow : Window
 
     private void Remover(int valor)
     {
+        _grupoPendente = $"Remover {valor}";
         var r = _arvore.Remover(valor);
         if (!r.Sucesso) { Avisar(r.Mensagem); Registrar(Categoria.Erro, r.Mensagem, QuadroAtual(r.Mensagem)); return; }
         Reproduzir(r);
@@ -54,6 +62,7 @@ public partial class MainWindow : Window
 
     private void Buscar(int valor)
     {
+        _grupoPendente = $"Buscar {valor}";
         var busca = _arvore.Buscar(valor);
         var foto = _arvore.Foto();
 
@@ -150,12 +159,15 @@ public partial class MainWindow : Window
             case TipoComando.Remover: Remover(c.Valor); break;
             case TipoComando.Buscar: Buscar(c.Valor); break;
             case TipoComando.PreOrdem:
+                _grupoPendente = "Pré-ordem";
                 Registrar(Categoria.Info, $"Pré-ordem: {Juntar(_arvore.PreOrdem())}", QuadroAtual("Pré-ordem")); break;
             case TipoComando.Fatores:
+                _grupoPendente = "Fatores de balanceamento";
                 var fatores = _arvore.FatoresBalanceamento();
                 Registrar(Categoria.Info, "Fatores: " + (fatores.Count == 0 ? "árvore vazia" : string.Join("  ", fatores.Select(kv => $"{kv.Key}: {FormatarFator(kv.Value)}"))), QuadroAtual("Fatores de balanceamento"));
                 break;
             case TipoComando.Altura:
+                _grupoPendente = "Altura";
                 Registrar(Categoria.Info, $"Altura da árvore: {_arvore.Altura}", QuadroAtual("Altura")); break;
         }
     }
@@ -209,7 +221,9 @@ public partial class MainWindow : Window
     {
         _arvore.Limpar();
         _registro.Clear();
+        _indice = -1;
         AtualizarResumo();
+        AtualizarSetas();
         Visao.MostrarFixo(QuadroAtual(""));
         AvisoHistorico.Visibility = Visibility.Collapsed;
         Mensagem.Visibility = Visibility.Collapsed;
@@ -236,7 +250,7 @@ public partial class MainWindow : Window
             linhaNum++;
             if (string.IsNullOrWhiteSpace(linha)) continue;
             if (Comando.TentarLer(linha, out var comando, out var erro)) Executar(comando!);
-            else Registrar(Categoria.Erro, $"Linha {linhaNum}: {erro}", QuadroAtual(""));
+            else { _grupoPendente = "Arquivo"; Registrar(Categoria.Erro, $"Linha {linhaNum}: {erro}", QuadroAtual("")); }
         }
     }
 
@@ -257,7 +271,8 @@ public partial class MainWindow : Window
 
         string titulo = $"Exemplo de rotação {nome}";
         var inicio = QuadroAtual($"{titulo}. Agora vamos inserir {ultimo}…");
-        Registrar(Categoria.Info, $"{titulo}. Árvore inicial: {partes[1]}", inicio);
+        _grupoPendente = $"Exemplo: rotação {nome}";
+        Registrar(Categoria.Info, $"Árvore inicial: {partes[1]}", inicio);
         Visao.MostrarFixo(inicio);
         Visao.Enfileirar(inicio with { MoverNos = false }); // pausa para ver a árvore antes
         Inserir(ultimo);
@@ -303,35 +318,90 @@ public partial class MainWindow : Window
 
     private void Registrar(Categoria categoria, string texto, Quadro quadro)
     {
-        var entrada = new EntradaRegistro { Categoria = categoria, Texto = texto, Quadro = quadro };
+        var entrada = new EntradaRegistro
+        {
+            Grupo = _grupoPendente, Numero = _registro.Count + 1, Categoria = categoria, Texto = texto, Quadro = quadro,
+        };
+        _grupoPendente = null;
         _registro.Add(entrada);
+        if (!VendoHistorico) ListaRegistro.ScrollIntoView(entrada);
+        AtualizarSetas();
+    }
+
+    /// <summary>Mostra o passo i do histórico, animando a partir do que está na tela.</summary>
+    private void MostrarPasso(int i)
+    {
+        _indice = i;
+        _ignorarSelecao = true;
+        ListaRegistro.SelectedIndex = i;
+        _ignorarSelecao = false;
+        ListaRegistro.ScrollIntoView(_registro[i]);
+        Visao.IrPara(_registro[i].Quadro!);
+        AvisoHistorico.Visibility = Visibility.Visible;
+        AtualizarSetas();
+    }
+
+    /// <summary>Sai do histórico e volta para a árvore de agora.</summary>
+    private void IrParaAtual(bool animar)
+    {
+        _indice = -1;
         _ignorarSelecao = true;
         ListaRegistro.SelectedItem = null;
         _ignorarSelecao = false;
-        ListaRegistro.ScrollIntoView(entrada);
+        AvisoHistorico.Visibility = Visibility.Collapsed;
+        var atual = QuadroAtual(_registro.Count > 0 ? "Árvore atual" : "");
+        if (animar) Visao.IrPara(atual); else Visao.MostrarFixo(atual);
+        AtualizarSetas();
+    }
+
+    private void Anterior_Click(object sender, RoutedEventArgs e)
+    {
+        int i = VendoHistorico ? _indice - 1 : _registro.Count - 1;
+        if (i >= 0) MostrarPasso(i);
+    }
+
+    private void Proximo_Click(object sender, RoutedEventArgs e)
+    {
+        if (!VendoHistorico) return;
+        if (_indice + 1 < _registro.Count) MostrarPasso(_indice + 1);
+        else IrParaAtual(animar: true);
+    }
+
+    /// <summary>Setas do teclado: ← volta, → avança, Esc volta para a árvore atual.</summary>
+    private void Janela_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        // No campo de texto com algo digitado, as setas movem o cursor normalmente.
+        if (Keyboard.FocusedElement is TextBox { Text.Length: > 0 }) return;
+        switch (e.Key)
+        {
+            case Key.Left: Anterior_Click(sender, e); e.Handled = true; break;
+            case Key.Right: Proximo_Click(sender, e); e.Handled = true; break;
+            case Key.Escape when VendoHistorico: IrParaAtual(animar: true); e.Handled = true; break;
+        }
+    }
+
+    private void AtualizarSetas()
+    {
+        int total = _registro.Count;
+        BotaoAnterior.IsEnabled = total > 0 && _indice != 0;
+        BotaoProximo.IsEnabled = VendoHistorico;
+        TextoContador.Text = total == 0 ? ""
+            : VendoHistorico ? $"Passo {_indice + 1} de {total}"
+            : $"{total} passos no histórico";
     }
 
     private void ListaRegistro_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_ignorarSelecao || ListaRegistro.SelectedItem is not EntradaRegistro { Quadro: { } quadro }) return;
-        Visao.MostrarFixo(quadro);
-        AvisoHistorico.Visibility = Visibility.Visible;
+        if (_ignorarSelecao || ListaRegistro.SelectedIndex < 0) return;
+        MostrarPasso(ListaRegistro.SelectedIndex);
     }
 
-    private void VoltarAoAtual_Click(object sender, RoutedEventArgs e)
-    {
-        VoltarAoAtual();
-        Visao.MostrarFixo(QuadroAtual(""));
-    }
+    private void VoltarAoAtual_Click(object sender, RoutedEventArgs e) => IrParaAtual(animar: true);
 
+    /// <summary>Antes de uma operação nova: se estiver vendo o histórico, volta para a árvore atual sem animar.</summary>
     private void VoltarAoAtual()
     {
-        if (AvisoHistorico.Visibility != Visibility.Visible) return;
-        AvisoHistorico.Visibility = Visibility.Collapsed;
-        _ignorarSelecao = true;
-        ListaRegistro.SelectedItem = null;
-        _ignorarSelecao = false;
-        Visao.MostrarFixo(QuadroAtual(""));
+        if (VendoHistorico) IrParaAtual(animar: false);
     }
 
     private void AtualizarResumo()

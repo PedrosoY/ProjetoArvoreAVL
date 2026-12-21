@@ -34,8 +34,9 @@ dotnet test
 - O app abre no tema escuro; o botão **Tema claro**, no canto de cima, troca.
 - **Ver uma rotação** mostra um exemplo pronto de cada caso (simples à direita/esquerda,
   dupla à direita/esquerda). Durante a rotação uma seta curva mostra o sentido do giro.
-- **O que aconteceu** lista cada passo. Clique numa linha para ver a árvore
-  naquele momento.
+- O **Histórico**, na direita, lista cada passo agrupado por operação. Clique num
+  passo para ver a árvore naquele momento, ou use as setas ◀ ▶ nos lados do desenho
+  (ou ← → no teclado). **Esc** volta para a árvore atual.
 - Roda do mouse dá zoom, arrastar move o desenho, **Centralizar** volta ao normal.
 - **Velocidade** (0,5x / 1x / 2x) controla a animação; **Pular animação** vai direto ao fim.
 - **Abrir .txt** executa um arquivo de comandos (veja `exemplo.txt`):

@@ -4,7 +4,8 @@
         xmlns:local="clr-namespace:ArvoreAVL.App"
         Title="Árvore AVL" Height="780" Width="1280" MinWidth="980" MinHeight="600"
         Background="{DynamicResource Fundo}" Foreground="{DynamicResource Texto}"
-        FontFamily="Segoe UI" FontSize="13" WindowStartupLocation="CenterScreen">
+        FontFamily="Segoe UI" FontSize="13" WindowStartupLocation="CenterScreen" WindowState="Maximized"
+        PreviewKeyDown="Janela_PreviewKeyDown">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -67,13 +68,25 @@
                             Background="{DynamicResource AvisoFundo}" CornerRadius="6" Padding="12,6" Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Mostrando um passo antigo" Foreground="{DynamicResource AvisoTexto}" VerticalAlignment="Center"/>
-                            <Button Content="Voltar" Style="{StaticResource BotaoTexto}" Foreground="{DynamicResource AvisoTexto}"
+                            <Button Content="Ir para o atual" Style="{StaticResource BotaoTexto}" ToolTip="Atalho: Esc" Foreground="{DynamicResource AvisoTexto}"
                                     FontWeight="SemiBold" Margin="8,0,0,0" Padding="6,2" Click="VoltarAoAtual_Click"/>
                         </StackPanel>
                     </Border>
 
                     <TextBlock x:Name="Mensagem" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="20,0,0,16"
                                Foreground="{DynamicResource Erro}" Visibility="Collapsed"/>
+
+                    <!-- Setas para voltar e avançar pelos passos do histórico -->
+                    <Button x:Name="BotaoAnterior" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0"
+                            Style="{StaticResource BotaoSeta}" Click="Anterior_Click" ToolTip="Passo anterior (seta ←)">
+                        <Path Data="M 14,6 L 8,12 L 14,18"/>
+                    </Button>
+                    <Button x:Name="BotaoProximo" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0"
+                            Style="{StaticResource BotaoSeta}" Click="Proximo_Click" ToolTip="Próximo passo (seta →)">
+                        <Path Data="M 10,6 L 16,12 L 10,18"/>
+                    </Button>
+                    <TextBlock x:Name="TextoContador" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,18"
+                               Foreground="{DynamicResource TextoFraco}" IsHitTestVisible="False"/>
 
                     <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,0,10,10">
                         <Button x:Name="BotaoPular" Content="Pular animação" Style="{StaticResource BotaoTexto}" Click="Pular_Click"/>
@@ -158,9 +171,9 @@
                 </StackPanel>
 
                 <DockPanel Grid.Row="3">
-                    <TextBlock DockPanel.Dock="Top" Text="O QUE ACONTECEU" Style="{StaticResource Titulo}"/>
-                    <TextBlock DockPanel.Dock="Top" Text="Clique numa linha para rever aquele passo." FontSize="12"
-                               Foreground="{DynamicResource TextoFraco}" Margin="0,-4,0,8"/>
+                    <TextBlock DockPanel.Dock="Top" Text="HISTÓRICO" Style="{StaticResource Titulo}"/>
+                    <TextBlock DockPanel.Dock="Top" Text="Clique num passo para ver a árvore naquele momento, ou use as setas."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextoFraco}" Margin="0,-4,0,8"/>
                     <ListBox x:Name="ListaRegistro" Background="Transparent" BorderThickness="0"
                              SelectionChanged="ListaRegistro_SelectionChanged"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -189,12 +202,21 @@
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type local:EntradaRegistro}">
-                                <DockPanel>
-                                    <Ellipse x:Name="Ponto" DockPanel.Dock="Left" Width="7" Height="7" Margin="0,6,10,0"
-                                             VerticalAlignment="Top" Fill="{DynamicResource Cor.Info}"/>
-                                    <TextBlock Text="{Binding Texto}" TextWrapping="Wrap" Foreground="{DynamicResource Texto}"/>
-                                </DockPanel>
+                                <StackPanel>
+                                    <TextBlock x:Name="Grupo" Text="{Binding Grupo}" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Texto}" Margin="0,2,0,4"/>
+                                    <DockPanel Margin="2,0,0,0">
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Numero}" Width="22" FontSize="11"
+                                                   Foreground="{DynamicResource TextoFraco}" Margin="0,1,0,0"/>
+                                        <Ellipse x:Name="Ponto" DockPanel.Dock="Left" Width="7" Height="7" Margin="0,6,9,0"
+                                                 VerticalAlignment="Top" Fill="{DynamicResource Cor.Info}"/>
+                                        <TextBlock Text="{Binding Texto}" TextWrapping="Wrap" Foreground="{DynamicResource TextoFraco}"/>
+                                    </DockPanel>
+                                </StackPanel>
                                 <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Grupo}" Value="{x:Null}">
+                                        <Setter TargetName="Grupo" Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding Categoria}" Value="Insercao">
                                         <Setter TargetName="Ponto" Property="Fill" Value="{DynamicResource Cor.Insercao}"/>
                                     </DataTrigger>
