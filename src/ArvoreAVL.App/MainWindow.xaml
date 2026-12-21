@@ -2,188 +2,227 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:ArvoreAVL.App"
-        Title="Árvore AVL" Height="760" Width="1240" MinWidth="900" MinHeight="560"
-        Background="#F4F4F2" FontFamily="Segoe UI" FontSize="13"
-        WindowStartupLocation="CenterScreen">
-    <Grid Margin="16">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="16"/>
-            <ColumnDefinition Width="330"/>
-        </Grid.ColumnDefinitions>
+        Title="Árvore AVL" Height="780" Width="1280" MinWidth="980" MinHeight="600"
+        Background="{DynamicResource Fundo}" Foreground="{DynamicResource Texto}"
+        FontFamily="Segoe UI" FontSize="13" WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
-        <!-- Lado esquerdo: comandos + desenho -->
-        <Grid Grid.Column="0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
+        <!-- Barra de cima: só o essencial -->
+        <DockPanel Grid.Row="0" Margin="24,18,24,16" LastChildFill="False">
+            <TextBlock DockPanel.Dock="Left" Text="Árvore AVL" FontSize="18" FontWeight="SemiBold"
+                       Foreground="{DynamicResource Texto}" VerticalAlignment="Center" Margin="0,0,28,0"/>
 
-            <DockPanel Grid.Row="0" LastChildFill="False">
-                <Border DockPanel.Dock="Left" Background="White" BorderBrush="#CFCFCA" BorderThickness="1" CornerRadius="4" Width="190" Margin="0,0,8,0">
-                    <Grid>
-                        <TextBox x:Name="CampoValor" BorderThickness="0" Background="Transparent" Padding="8,6"
-                                 VerticalContentAlignment="Center" KeyDown="CampoValor_KeyDown" TextChanged="CampoValor_TextChanged"/>
-                        <TextBlock x:Name="DicaCampo" Text="Valores, ex.: 10 20 30" Foreground="#A3A39E"
-                                   Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
-                    </Grid>
+            <Border DockPanel.Dock="Left" Width="240" Background="{DynamicResource Campo}"
+                    BorderBrush="{DynamicResource Borda}" BorderThickness="1" CornerRadius="6">
+                <Grid>
+                    <TextBox x:Name="CampoValor" Padding="10,7" VerticalContentAlignment="Center"
+                             KeyDown="CampoValor_KeyDown" TextChanged="CampoValor_TextChanged"/>
+                    <TextBlock x:Name="DicaCampo" Text="Digite números, ex.: 10 20 30" Foreground="{DynamicResource TextoFraco}"
+                               Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                </Grid>
+            </Border>
+            <Button DockPanel.Dock="Left" Content="Inserir" Style="{StaticResource BotaoPrincipal}" Margin="8,0,0,0"
+                    Click="Inserir_Click" ToolTip="Atalho: Enter"/>
+            <Button DockPanel.Dock="Left" Content="Remover" Style="{StaticResource Botao}" Margin="8,0,0,0"
+                    Click="Remover_Click" ToolTip="Atalho: Shift+Enter"/>
+            <Button DockPanel.Dock="Left" Content="Buscar" Style="{StaticResource Botao}" Margin="8,0,0,0"
+                    Click="Buscar_Click" ToolTip="Atalho: Ctrl+Enter"/>
+
+            <Button x:Name="BotaoTema" DockPanel.Dock="Right" Content="Tema claro" Style="{StaticResource BotaoTexto}"
+                    Margin="12,0,0,0" Click="Tema_Click"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Velocidade" Foreground="{DynamicResource TextoFraco}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <Border Background="{DynamicResource Campo}" BorderBrush="{DynamicResource Borda}" BorderThickness="1"
+                        CornerRadius="6" Padding="2">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Content="0,5x" Tag="0.5" GroupName="vel" Style="{StaticResource Segmento}" Checked="Velocidade_Checked"/>
+                        <RadioButton Content="1x" Tag="1" GroupName="vel" Style="{StaticResource Segmento}" Checked="Velocidade_Checked" IsChecked="True"/>
+                        <RadioButton Content="2x" Tag="2" GroupName="vel" Style="{StaticResource Segmento}" Checked="Velocidade_Checked"/>
+                    </StackPanel>
                 </Border>
-                <Button DockPanel.Dock="Left" Content="Inserir" Style="{StaticResource BotaoPrincipal}" Click="Inserir_Click" ToolTip="Enter"/>
-                <Button DockPanel.Dock="Left" Content="Remover" Style="{StaticResource Botao}" Click="Remover_Click" ToolTip="Shift+Enter"/>
-                <Button DockPanel.Dock="Left" Content="Buscar" Style="{StaticResource Botao}" Click="Buscar_Click" ToolTip="Ctrl+Enter"/>
-                <Rectangle DockPanel.Dock="Left" Width="1" Fill="{StaticResource Linha}" Margin="6,4,12,4"/>
-                <Button DockPanel.Dock="Left" Content="Aleatório" Style="{StaticResource Botao}" Click="Aleatorio_Click"/>
-                <Button DockPanel.Dock="Left" Content="Abrir .txt" Style="{StaticResource Botao}" Click="AbrirArquivo_Click"/>
-                <Button DockPanel.Dock="Left" Content="Limpar" Style="{StaticResource Botao}" Click="Limpar_Click"/>
+            </StackPanel>
+        </DockPanel>
 
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Velocidade" Foreground="{StaticResource TintaFraca}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <Slider x:Name="SliderVelocidade" Width="110" Minimum="0.25" Maximum="3" Value="1" VerticalAlignment="Center"
-                            ValueChanged="Velocidade_Changed"/>
-                </StackPanel>
-            </DockPanel>
+        <Grid Grid.Row="1" Margin="24,0,24,24">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="24"/>
+                <ColumnDefinition Width="300"/>
+            </Grid.ColumnDefinitions>
 
-            <DockPanel Grid.Row="1" Margin="0,10,0,0" LastChildFill="True">
-                <TextBlock DockPanel.Dock="Left" Text="Ver rotação:" Foreground="{StaticResource TintaFraca}" VerticalAlignment="Center" Margin="2,0,10,0"/>
-                <Button DockPanel.Dock="Left" Content="Simples à direita (LL)" Tag="50 30 70 20 40|10" Style="{StaticResource Botao}" Padding="10,4" Click="Exemplo_Click"/>
-                <Button DockPanel.Dock="Left" Content="Simples à esquerda (RR)" Tag="30 20 50 40 60|70" Style="{StaticResource Botao}" Padding="10,4" Click="Exemplo_Click"/>
-                <Button DockPanel.Dock="Left" Content="Dupla à direita (LR)" Tag="50 20 70 10 30|25" Style="{StaticResource Botao}" Padding="10,4" Click="Exemplo_Click"/>
-                <Button DockPanel.Dock="Left" Content="Dupla à esquerda (RL)" Tag="30 20 60 50 70|55" Style="{StaticResource Botao}" Padding="10,4" Click="Exemplo_Click"/>
-                <TextBlock x:Name="Mensagem" Foreground="#C0392B" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
-            </DockPanel>
-
-            <Border Grid.Row="2" Margin="0,10,0,0" Background="White" BorderBrush="{StaticResource Linha}" BorderThickness="1" CornerRadius="6">
+            <!-- Desenho da árvore -->
+            <Border Background="{DynamicResource Superficie}" BorderBrush="{DynamicResource Borda}" BorderThickness="1" CornerRadius="10">
                 <Grid>
                     <local:VisaoArvore x:Name="Visao" Margin="1"/>
 
-                    <!-- Legenda do passo atual -->
-                    <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="14,12,0,0" IsHitTestVisible="False">
-                        <TextBlock x:Name="TextoPasso" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Tinta}"/>
-                    </Border>
+                    <TextBlock x:Name="TextoPasso" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="20,16,20,0"
+                               FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Texto}"
+                               TextWrapping="Wrap" IsHitTestVisible="False"/>
 
-                    <!-- Aviso de modo histórico -->
-                    <Border x:Name="AvisoHistorico" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,10,12,0"
-                            Background="#FFF6E0" BorderBrush="#E8CF95" BorderThickness="1" CornerRadius="4" Padding="10,5" Visibility="Collapsed">
+                    <Border x:Name="AvisoHistorico" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,12,12,0"
+                            Background="{DynamicResource AvisoFundo}" CornerRadius="6" Padding="12,6" Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Vendo um momento do registro." Foreground="#7A5A12"/>
-                            <Button Content="Voltar ao atual" Style="{StaticResource BotaoTexto}" Margin="10,0,0,0" Click="VoltarAoAtual_Click"/>
+                            <TextBlock Text="Mostrando um passo antigo" Foreground="{DynamicResource AvisoTexto}" VerticalAlignment="Center"/>
+                            <Button Content="Voltar" Style="{StaticResource BotaoTexto}" Foreground="{DynamicResource AvisoTexto}"
+                                    FontWeight="SemiBold" Margin="8,0,0,0" Padding="6,2" Click="VoltarAoAtual_Click"/>
                         </StackPanel>
                     </Border>
 
-                    <!-- Rodapé: cores + botões -->
-                    <DockPanel VerticalAlignment="Bottom" Margin="14,0,12,10" LastChildFill="False">
-                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
-                            <StackPanel.Resources>
-                                <Style TargetType="Ellipse">
-                                    <Setter Property="Width" Value="11"/>
-                                    <Setter Property="Height" Value="11"/>
-                                    <Setter Property="StrokeThickness" Value="1.4"/>
-                                    <Setter Property="Margin" Value="0,0,5,0"/>
-                                </Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{StaticResource TintaFraca}"/>
-                                    <Setter Property="FontSize" Value="12"/>
-                                    <Setter Property="Margin" Value="0,0,14,0"/>
-                                </Style>
-                            </StackPanel.Resources>
-                            <Ellipse Fill="#E3F2E7" Stroke="#2F7D46"/><TextBlock Text="inserido"/>
-                            <Ellipse Fill="#E6ECFB" Stroke="#2E5BDA"/><TextBlock Text="rotação"/>
-                            <Ellipse Fill="#FFF1D6" Stroke="#B7791F"/><TextBlock Text="caminho da busca"/>
-                            <Ellipse Fill="#FBE4E1" Stroke="#C0392B"/><TextBlock Text="removido"/>
-                            <TextBlock Text="número pequeno = fator de balanceamento"/>
-                        </StackPanel>
-                        <Button DockPanel.Dock="Right" Content="Centralizar" Style="{StaticResource Botao}" Margin="0" Padding="10,4" Click="Centralizar_Click"/>
-                        <Button x:Name="BotaoPular" DockPanel.Dock="Right" Content="Pular animação" Style="{StaticResource Botao}" Padding="10,4" Click="Pular_Click"/>
-                    </DockPanel>
+                    <TextBlock x:Name="Mensagem" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="20,0,0,16"
+                               Foreground="{DynamicResource Erro}" Visibility="Collapsed"/>
+
+                    <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,0,10,10">
+                        <Button x:Name="BotaoPular" Content="Pular animação" Style="{StaticResource BotaoTexto}" Click="Pular_Click"/>
+                        <Button Content="Centralizar" Style="{StaticResource BotaoTexto}" Click="Centralizar_Click"
+                                ToolTip="Roda do mouse dá zoom, arrastar move o desenho"/>
+                    </StackPanel>
                 </Grid>
             </Border>
-        </Grid>
 
-        <!-- Lado direito: resumo, percursos e registro -->
-        <Border Grid.Column="2" Background="White" BorderBrush="{StaticResource Linha}" BorderThickness="1" CornerRadius="6" Padding="16,14">
-            <Grid>
+            <!-- Painel da direita -->
+            <Grid Grid.Column="2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <UniformGrid Grid.Row="0" Columns="3" Margin="0,0,0,16">
+                <UniformGrid Grid.Row="0" Columns="3" Margin="0,2,0,24">
                     <StackPanel>
-                        <TextBlock Text="NÓS" Style="{StaticResource Rotulo}"/>
-                        <TextBlock x:Name="TextoNos" Text="0" FontSize="22"/>
+                        <TextBlock Text="NÓS" Style="{StaticResource Titulo}"/>
+                        <TextBlock x:Name="TextoNos" Text="0" FontSize="26" Foreground="{DynamicResource Texto}"/>
                     </StackPanel>
                     <StackPanel>
-                        <TextBlock Text="ALTURA" Style="{StaticResource Rotulo}"/>
-                        <TextBlock x:Name="TextoAltura" Text="0" FontSize="22"/>
+                        <TextBlock Text="ALTURA" Style="{StaticResource Titulo}"/>
+                        <TextBlock x:Name="TextoAltura" Text="0" FontSize="26" Foreground="{DynamicResource Texto}"/>
                     </StackPanel>
                     <StackPanel>
-                        <TextBlock Text="RAIZ" Style="{StaticResource Rotulo}"/>
-                        <TextBlock x:Name="TextoRaiz" Text="—" FontSize="22"/>
+                        <TextBlock Text="RAIZ" Style="{StaticResource Titulo}"/>
+                        <TextBlock x:Name="TextoRaiz" Text="—" FontSize="26" Foreground="{DynamicResource Texto}"/>
                     </StackPanel>
                 </UniformGrid>
 
-                <StackPanel Grid.Row="1" Margin="0,0,0,16">
-                    <TextBlock Text="PERCURSOS" Style="{StaticResource Rotulo}"/>
-                    <Grid x:Name="GradePercursos">
+                <StackPanel Grid.Row="1" Margin="0,0,0,24">
+                    <TextBlock Text="VER UMA ROTAÇÃO" Style="{StaticResource Titulo}"/>
+                    <UniformGrid Columns="2">
+                        <UniformGrid.Resources>
+                            <Style TargetType="Button" BasedOn="{StaticResource Botao}">
+                                <Setter Property="Margin" Value="0,0,6,6"/>
+                                <Setter Property="Padding" Value="8,7"/>
+                            </Style>
+                        </UniformGrid.Resources>
+                        <Button Content="Simples à direita" Tag="simples à direita (LL)|50 30 70 20 40|10" Click="Exemplo_Click"/>
+                        <Button Content="Simples à esquerda" Tag="simples à esquerda (RR)|30 20 50 40 60|70" Click="Exemplo_Click"/>
+                        <Button Content="Dupla à direita" Tag="dupla à direita (LR)|50 20 70 10 30|25" Click="Exemplo_Click"/>
+                        <Button Content="Dupla à esquerda" Tag="dupla à esquerda (RL)|30 20 60 50 70|55" Click="Exemplo_Click"/>
+                    </UniformGrid>
+                </StackPanel>
+
+                <StackPanel Grid.Row="2" Margin="0,0,0,24">
+                    <TextBlock Text="PERCURSOS" Style="{StaticResource Titulo}"/>
+                    <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="72"/>
+                            <ColumnDefinition Width="74"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
                             <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
                         </Grid.RowDefinitions>
                         <Grid.Resources>
-                            <Style TargetType="TextBox">
+                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
                                 <Setter Property="IsReadOnly" Value="True"/>
-                                <Setter Property="BorderThickness" Value="0"/>
-                                <Setter Property="Background" Value="Transparent"/>
                                 <Setter Property="TextWrapping" Value="Wrap"/>
                                 <Setter Property="FontFamily" Value="Consolas"/>
-                                <Setter Property="Margin" Value="0,2"/>
+                                <Setter Property="Margin" Value="0,3"/>
+                            </Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource TextoFraco}"/>
+                                <Setter Property="Margin" Value="0,3"/>
                             </Style>
                         </Grid.Resources>
-                        <TextBlock Grid.Row="0" Text="Pré-ordem" Foreground="{StaticResource TintaFraca}" Margin="0,3"/>
+                        <TextBlock Grid.Row="0" Text="Pré-ordem"/>
                         <TextBox Grid.Row="0" Grid.Column="1" x:Name="TextoPre"/>
-                        <TextBlock Grid.Row="1" Text="Em ordem" Foreground="{StaticResource TintaFraca}" Margin="0,3"/>
+                        <TextBlock Grid.Row="1" Text="Em ordem"/>
                         <TextBox Grid.Row="1" Grid.Column="1" x:Name="TextoEm"/>
-                        <TextBlock Grid.Row="2" Text="Pós-ordem" Foreground="{StaticResource TintaFraca}" Margin="0,3"/>
+                        <TextBlock Grid.Row="2" Text="Pós-ordem"/>
                         <TextBox Grid.Row="2" Grid.Column="1" x:Name="TextoPos"/>
-                        <TextBlock Grid.Row="3" Text="Por nível" Foreground="{StaticResource TintaFraca}" Margin="0,3"/>
+                        <TextBlock Grid.Row="3" Text="Por nível"/>
                         <TextBox Grid.Row="3" Grid.Column="1" x:Name="TextoNivel"/>
                     </Grid>
                 </StackPanel>
 
-                <DockPanel Grid.Row="2">
-                    <TextBlock DockPanel.Dock="Top" Text="REGISTRO  ·  clique numa linha para ver a árvore naquele momento" Style="{StaticResource Rotulo}"/>
-                    <ListBox x:Name="ListaRegistro" BorderThickness="0" SelectionChanged="ListaRegistro_SelectionChanged"
+                <DockPanel Grid.Row="3">
+                    <TextBlock DockPanel.Dock="Top" Text="O QUE ACONTECEU" Style="{StaticResource Titulo}"/>
+                    <TextBlock DockPanel.Dock="Top" Text="Clique numa linha para rever aquele passo." FontSize="12"
+                               Foreground="{DynamicResource TextoFraco}" Margin="0,-4,0,8"/>
+                    <ListBox x:Name="ListaRegistro" Background="Transparent" BorderThickness="0"
+                             SelectionChanged="ListaRegistro_SelectionChanged"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
-                                <Setter Property="Padding" Value="4,5"/>
-                                <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                                <Setter Property="BorderBrush" Value="#F0F0ED"/>
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="b" Background="Transparent" CornerRadius="6" Padding="8,6" Margin="0,0,0,2">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource BotaoFundo}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource Selecao}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
                             </Style>
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type local:EntradaRegistro}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="30"/>
-                                        <ColumnDefinition Width="70"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Numero}" Foreground="#A3A39E" FontFamily="Consolas"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding Rotulo}" Foreground="{Binding Cor}" FontWeight="SemiBold" FontSize="12"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding Texto}" TextWrapping="Wrap"/>
-                                </Grid>
+                                <DockPanel>
+                                    <Ellipse x:Name="Ponto" DockPanel.Dock="Left" Width="7" Height="7" Margin="0,6,10,0"
+                                             VerticalAlignment="Top" Fill="{DynamicResource Cor.Info}"/>
+                                    <TextBlock Text="{Binding Texto}" TextWrapping="Wrap" Foreground="{DynamicResource Texto}"/>
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Categoria}" Value="Insercao">
+                                        <Setter TargetName="Ponto" Property="Fill" Value="{DynamicResource Cor.Insercao}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Categoria}" Value="Remocao">
+                                        <Setter TargetName="Ponto" Property="Fill" Value="{DynamicResource Cor.Remocao}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Categoria}" Value="Rotacao">
+                                        <Setter TargetName="Ponto" Property="Fill" Value="{DynamicResource Cor.Rotacao}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Categoria}" Value="Busca">
+                                        <Setter TargetName="Ponto" Property="Fill" Value="{DynamicResource Cor.Busca}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Categoria}" Value="Erro">
+                                        <Setter TargetName="Ponto" Property="Fill" Value="{DynamicResource Erro}"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
                 </DockPanel>
+
+                <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="-8,12,0,0">
+                    <Button Content="Número aleatório" Style="{StaticResource BotaoTexto}" Click="Aleatorio_Click"/>
+                    <Button Content="Abrir .txt" Style="{StaticResource BotaoTexto}" Click="AbrirArquivo_Click"
+                            ToolTip="Comandos: I n, R n, B n, P, F, A (um por linha)"/>
+                    <Button Content="Limpar tudo" Style="{StaticResource BotaoTexto}" Click="Limpar_Click"/>
+                </StackPanel>
             </Grid>
-        </Border>
+        </Grid>
     </Grid>
 </Window>

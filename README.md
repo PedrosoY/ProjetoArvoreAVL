@@ -31,11 +31,13 @@ dotnet test
 - O número pequeno ao lado de cada nó é o fator de balanceamento
   (altura esquerda − altura direita). Fica vermelho quando passa de ±1,
   logo antes da rotação.
-- **Ver rotação** mostra um exemplo pronto de cada caso (simples à direita/esquerda,
+- O app abre no tema escuro; o botão **Tema claro**, no canto de cima, troca.
+- **Ver uma rotação** mostra um exemplo pronto de cada caso (simples à direita/esquerda,
   dupla à direita/esquerda). Durante a rotação uma seta curva mostra o sentido do giro.
-- O **Registro** lista cada passo. Clique numa linha para ver a árvore
+- **O que aconteceu** lista cada passo. Clique numa linha para ver a árvore
   naquele momento.
 - Roda do mouse dá zoom, arrastar move o desenho, **Centralizar** volta ao normal.
+- **Velocidade** (0,5x / 1x / 2x) controla a animação; **Pular animação** vai direto ao fim.
 - **Abrir .txt** executa um arquivo de comandos (veja `exemplo.txt`):
 
 ```
@@ -53,6 +55,7 @@ src/ArvoreAVL.Core      lógica da AVL, sem nada de interface
 src/ArvoreAVL.App       janela WPF
   VisaoArvore.cs        desenho e animação da árvore
   MainWindow.xaml       tela
+  Temas/                cores do tema escuro e do claro
 tests/ArvoreAVL.Testes  testes (xUnit)
 ```
 

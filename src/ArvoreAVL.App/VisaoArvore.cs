@@ -26,21 +26,27 @@ public sealed class VisaoArvore : FrameworkElement
     private const double EspacoY = 74;
     private const double MargemTopo = 100;
 
-    // Cores
-    private static readonly Brush Fundo = Congelar(new SolidColorBrush(Colors.White));
-    private static readonly Pen Aresta = Congelar(new Pen(Cor("#B9B9B4"), 1.4));
-    private static readonly Brush Texto = Congelar(Cor("#1F1F1F"));
-    private static readonly Brush TextoFator = Congelar(Cor("#8A8A85"));
-    private static readonly Brush FatorRuim = Congelar(Cor("#C0392B"));
-    private static readonly (Brush fundo, Pen borda, Brush texto) Normal = Estilo("#FFFFFF", "#3A3A3A", "#1F1F1F");
-    private static readonly Dictionary<Destaque, (Brush fundo, Pen borda, Brush texto)> Estilos = new()
+    // Cores: lidas do tema atual (Temas/Escuro.xaml ou Temas/Claro.xaml) a cada desenho.
+    private Brush B(string chave) => TryFindResource(chave) as Brush ?? Brushes.Magenta;
+    private Brush Fundo => B("Superficie");
+    private Pen Aresta => new(B("Arvore.Aresta"), 1.4);
+    private Brush TextoFator => B("Arvore.Fator");
+    private Brush FatorRuim => B("Arvore.FatorRuim");
+
+    private (Brush fundo, Pen borda, Brush texto) EstiloDe(Destaque d)
     {
-        [Destaque.Novo] = Estilo("#E3F2E7", "#2F7D46", "#1F1F1F"),
-        [Destaque.Caminho] = Estilo("#FFF1D6", "#B7791F", "#1F1F1F"),
-        [Destaque.Achado] = Estilo("#2F7D46", "#2F7D46", "#FFFFFF"),
-        [Destaque.Rotacao] = Estilo("#E6ECFB", "#2E5BDA", "#1F1F1F"),
-        [Destaque.Remocao] = Estilo("#FBE4E1", "#C0392B", "#1F1F1F"),
-    };
+        string nome = d switch
+        {
+            Destaque.Novo => "Novo",
+            Destaque.Caminho => "Caminho",
+            Destaque.Achado => "Achado",
+            Destaque.Rotacao => "Rotacao",
+            Destaque.Remocao => "Remocao",
+            _ => "No",
+        };
+        var texto = d == Destaque.Achado ? B("Arvore.Achado.Texto") : B("Arvore.No.Texto");
+        return (B($"Arvore.{nome}.Fundo"), new Pen(B($"Arvore.{nome}.Borda"), 1.6), texto);
+    }
 
     private readonly Queue<Quadro> _fila = new();
     private Quadro _atual = new(null, new Dictionary<int, Destaque>(), "");
@@ -276,11 +282,11 @@ public sealed class VisaoArvore : FrameworkElement
             DesenharSeta(dc, seta, PosAtual(seta.Subiu), PosAtual(seta.Desceu), e);
 
         if (_atual.Foto is null)
-            Escrever(dc, "Árvore vazia. Digite um número e aperte Enter.", new Point(ActualWidth / 2, ActualHeight / 2 - 10), 14, TextoFator, centralizar: true);
+            Escrever(dc, "Árvore vazia. Digite números no campo de cima e aperte Enter.", new Point(ActualWidth / 2, ActualHeight / 2 - 10), 14, TextoFator, centralizar: true);
     }
 
-    private static readonly Pen PenSeta = Congelar(new Pen(Cor("#2E5BDA"), 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
-    private static readonly Brush PontaSeta = Congelar(Cor("#2E5BDA"));
+    private Brush PontaSeta => B("Arvore.Seta");
+    private Pen PenSeta => new(PontaSeta, 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
 
     /// <summary>
     /// Arco com ponta de seta em volta do meio da aresta "subiu–desceu", crescendo junto com a animação.
@@ -350,7 +356,7 @@ public sealed class VisaoArvore : FrameworkElement
     private void DesenharNo(DrawingContext dc, int valor, int? fator, Point mundo, double opacidade, Destaque destaque)
     {
         if (opacidade <= 0.01) return;
-        var (fundo, borda, texto) = destaque == Destaque.Nenhum ? Normal : Estilos[destaque];
+        var (fundo, borda, texto) = EstiloDe(destaque);
         var centro = ParaTela(mundo);
         double r = Raio * _zoom;
 
@@ -443,8 +449,4 @@ public sealed class VisaoArvore : FrameworkElement
 
     // ---------- Utilitários ----------
 
-    private static SolidColorBrush Cor(string hex) => (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
-    private static T Congelar<T>(T f) where T : Freezable { f.Freeze(); return f; }
-    private static (Brush, Pen, Brush) Estilo(string fundo, string borda, string texto)
-        => (Congelar(Cor(fundo)), Congelar(new Pen(Cor(borda), 1.6)), Congelar(Cor(texto)));
 }

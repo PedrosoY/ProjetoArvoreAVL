@@ -9,24 +9,19 @@ using Microsoft.Win32;
 
 namespace ArvoreAVL.App;
 
-/// <summary>Uma linha do registro. Guarda o quadro para mostrar a árvore daquele momento.</summary>
+public enum Categoria { Insercao, Remocao, Rotacao, Busca, Info, Erro }
+
+/// <summary>Uma linha do registro. Guarda o quadro para mostrar a árvore daquele momento.
+/// A cor do pontinho vem da categoria e do tema (ver MainWindow.xaml).</summary>
 public sealed class EntradaRegistro
 {
-    public int Numero { get; init; }
-    public string Rotulo { get; init; } = "";
+    public Categoria Categoria { get; init; }
     public string Texto { get; init; } = "";
-    public Brush Cor { get; init; } = Brushes.Gray;
     public Quadro? Quadro { get; init; }
 }
 
 public partial class MainWindow : Window
 {
-    private static readonly Brush CorInsercao = Pincel("#2F7D46");
-    private static readonly Brush CorRemocao = Pincel("#C0392B");
-    private static readonly Brush CorRotacao = Pincel("#2E5BDA");
-    private static readonly Brush CorBusca = Pincel("#B7791F");
-    private static readonly Brush CorInfo = Pincel("#6B6B66");
-
     private readonly ArvoreAvl<int> _arvore = new();
     private readonly ObservableCollection<EntradaRegistro> _registro = new();
     private readonly Random _sorteio = new();
@@ -37,7 +32,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         ListaRegistro.ItemsSource = _registro;
         Visao.LegendaMudou += texto => TextoPasso.Text = texto;
-        Loaded += (_, _) => { Visao.MostrarFixo(QuadroAtual("")); CampoValor.Focus(); };
+        SourceInitialized += (_, _) => BarraDeTituloEscura(true);
+        Loaded += (_, _) => { AtualizarResumo(); Visao.MostrarFixo(QuadroAtual("")); CampoValor.Focus(); };
     }
 
     // ---------- Operações ----------
@@ -45,14 +41,14 @@ public partial class MainWindow : Window
     private void Inserir(int valor)
     {
         var r = _arvore.Inserir(valor);
-        if (!r.Sucesso) { Avisar(r.Mensagem); Registrar("Aviso", r.Mensagem, CorInfo, QuadroAtual(r.Mensagem)); return; }
+        if (!r.Sucesso) { Avisar(r.Mensagem); Registrar(Categoria.Erro, r.Mensagem, QuadroAtual(r.Mensagem)); return; }
         Reproduzir(r);
     }
 
     private void Remover(int valor)
     {
         var r = _arvore.Remover(valor);
-        if (!r.Sucesso) { Avisar(r.Mensagem); Registrar("Aviso", r.Mensagem, CorInfo, QuadroAtual(r.Mensagem)); return; }
+        if (!r.Sucesso) { Avisar(r.Mensagem); Registrar(Categoria.Erro, r.Mensagem, QuadroAtual(r.Mensagem)); return; }
         Reproduzir(r);
     }
 
@@ -81,7 +77,7 @@ public partial class MainWindow : Window
             : $"{valor} não está na árvore (caminho: {string.Join(" → ", busca.Caminho)})";
         var quadroFinal = new Quadro(foto, final, texto, MoverNos: false);
         Visao.Enfileirar(quadroFinal);
-        Registrar("Busca", texto, CorBusca, quadroFinal);
+        Registrar(Categoria.Busca, texto, quadroFinal);
     }
 
     /// <summary>Manda os passos da operação para a animação e para o registro.</summary>
@@ -109,14 +105,14 @@ public partial class MainWindow : Window
             var quadro = new Quadro(passo.Arvore, destaques, legenda, Seta: seta);
             Visao.Enfileirar(quadro);
 
-            var (rotulo, cor) = passo.Tipo switch
+            var categoria = passo.Tipo switch
             {
-                TipoPasso.Insercao => ("Inserção", CorInsercao),
-                TipoPasso.Remocao => ("Remoção", CorRemocao),
-                TipoPasso.Rotacao => ("Rotação", CorRotacao),
-                _ => ("Info", CorInfo),
+                TipoPasso.Insercao => Categoria.Insercao,
+                TipoPasso.Remocao => Categoria.Remocao,
+                TipoPasso.Rotacao => Categoria.Rotacao,
+                _ => Categoria.Info,
             };
-            Registrar(rotulo, legenda, cor, quadro);
+            Registrar(categoria, legenda, quadro);
         }
 
         var fim = QuadroAtual(resultado.Rotacoes.Count == 0 ? $"{resultado.Mensagem}. Árvore continua balanceada." : $"{resultado.Mensagem}. Árvore balanceada de novo.");
@@ -154,13 +150,13 @@ public partial class MainWindow : Window
             case TipoComando.Remover: Remover(c.Valor); break;
             case TipoComando.Buscar: Buscar(c.Valor); break;
             case TipoComando.PreOrdem:
-                Registrar("Pré-ordem", Juntar(_arvore.PreOrdem()), CorInfo, QuadroAtual("Pré-ordem")); break;
+                Registrar(Categoria.Info, $"Pré-ordem: {Juntar(_arvore.PreOrdem())}", QuadroAtual("Pré-ordem")); break;
             case TipoComando.Fatores:
                 var fatores = _arvore.FatoresBalanceamento();
-                Registrar("Fatores", fatores.Count == 0 ? "Árvore vazia" : string.Join("  ", fatores.Select(kv => $"{kv.Key}: {FormatarFator(kv.Value)}")), CorInfo, QuadroAtual("Fatores de balanceamento"));
+                Registrar(Categoria.Info, "Fatores: " + (fatores.Count == 0 ? "árvore vazia" : string.Join("  ", fatores.Select(kv => $"{kv.Key}: {FormatarFator(kv.Value)}"))), QuadroAtual("Fatores de balanceamento"));
                 break;
             case TipoComando.Altura:
-                Registrar("Altura", $"Altura da árvore: {_arvore.Altura}", CorInfo, QuadroAtual("Altura")); break;
+                Registrar(Categoria.Info, $"Altura da árvore: {_arvore.Altura}", QuadroAtual("Altura")); break;
         }
     }
 
@@ -216,6 +212,7 @@ public partial class MainWindow : Window
         AtualizarResumo();
         Visao.MostrarFixo(QuadroAtual(""));
         AvisoHistorico.Visibility = Visibility.Collapsed;
+        Mensagem.Visibility = Visibility.Collapsed;
         CampoValor.Focus();
     }
 
@@ -239,37 +236,64 @@ public partial class MainWindow : Window
             linhaNum++;
             if (string.IsNullOrWhiteSpace(linha)) continue;
             if (Comando.TentarLer(linha, out var comando, out var erro)) Executar(comando!);
-            else Registrar("Erro", $"Linha {linhaNum}: {erro}", CorRemocao, QuadroAtual(""));
+            else Registrar(Categoria.Erro, $"Linha {linhaNum}: {erro}", QuadroAtual(""));
         }
     }
 
     /// <summary>
     /// Monta uma árvore pequena já balanceada e insere um último valor que força a rotação escolhida.
-    /// Tag do botão: "valores iniciais|valor que causa a rotação".
+    /// Tag do botão: "nome|valores iniciais|valor que causa a rotação".
     /// </summary>
     private void Exemplo_Click(object sender, RoutedEventArgs e)
     {
-        var botao = (Button)sender;
-        var partes = ((string)botao.Tag).Split('|');
-        var iniciais = partes[0].Split(' ').Select(int.Parse);
-        int ultimo = int.Parse(partes[1]);
+        var partes = ((string)((Button)sender).Tag).Split('|');
+        string nome = partes[0];
+        var iniciais = partes[1].Split(' ').Select(int.Parse);
+        int ultimo = int.Parse(partes[2]);
 
         Limpar_Click(sender, e);
         foreach (var v in iniciais) _arvore.Inserir(v);
         AtualizarResumo();
 
-        string nome = botao.Content.ToString()!;
-        string titulo = $"Exemplo: rotação {char.ToLower(nome[0])}{nome[1..]}";
+        string titulo = $"Exemplo de rotação {nome}";
         var inicio = QuadroAtual($"{titulo}. Agora vamos inserir {ultimo}…");
-        Registrar("Exemplo", $"{titulo}. Árvore inicial: {partes[0]}", CorInfo, inicio);
+        Registrar(Categoria.Info, $"{titulo}. Árvore inicial: {partes[1]}", inicio);
         Visao.MostrarFixo(inicio);
         Visao.Enfileirar(inicio with { MoverNos = false }); // pausa para ver a árvore antes
         Inserir(ultimo);
     }
 
-    private void Velocidade_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    private void Velocidade_Checked(object sender, RoutedEventArgs e)
     {
-        if (Visao is not null) Visao.Velocidade = e.NewValue;
+        if (Visao is not null && sender is RadioButton { Tag: string t })
+            Visao.Velocidade = double.Parse(t, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    // ---------- Tema ----------
+
+    private bool _temaEscuro = true;
+
+    /// <summary>Troca o dicionário de cores do App (Temas/Escuro.xaml ou Temas/Claro.xaml).</summary>
+    private void Tema_Click(object sender, RoutedEventArgs e)
+    {
+        _temaEscuro = !_temaEscuro;
+        var tema = new ResourceDictionary { Source = new Uri($"/ArvoreAVL.App;component/Temas/{(_temaEscuro ? "Escuro" : "Claro")}.xaml", UriKind.Relative) };
+        Application.Current.Resources.MergedDictionaries[0] = tema;
+        BotaoTema.Content = _temaEscuro ? "Tema claro" : "Tema escuro";
+        BarraDeTituloEscura(_temaEscuro);
+        Visao.InvalidateVisual();
+    }
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int atributo, ref int valor, int tamanho);
+
+    /// <summary>Pede ao Windows (10/11) a barra de título escura ou clara, para combinar com o tema.</summary>
+    private void BarraDeTituloEscura(bool escura)
+    {
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        int valor = escura ? 1 : 0;
+        DwmSetWindowAttribute(hwnd, 20, ref valor, sizeof(int)); // 20 = DWMWA_USE_IMMERSIVE_DARK_MODE
     }
 
     private void Pular_Click(object sender, RoutedEventArgs e) => Visao.Pular();
@@ -277,9 +301,9 @@ public partial class MainWindow : Window
 
     // ---------- Registro e histórico ----------
 
-    private void Registrar(string rotulo, string texto, Brush cor, Quadro quadro)
+    private void Registrar(Categoria categoria, string texto, Quadro quadro)
     {
-        var entrada = new EntradaRegistro { Numero = _registro.Count + 1, Rotulo = rotulo, Texto = texto, Cor = cor, Quadro = quadro };
+        var entrada = new EntradaRegistro { Categoria = categoria, Texto = texto, Quadro = quadro };
         _registro.Add(entrada);
         _ignorarSelecao = true;
         ListaRegistro.SelectedItem = null;
@@ -331,12 +355,5 @@ public partial class MainWindow : Window
     {
         var s = string.Join(" ", valores);
         return s.Length == 0 ? "—" : s;
-    }
-
-    private static Brush Pincel(string hex)
-    {
-        var b = (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
-        b.Freeze();
-        return b;
     }
 }
