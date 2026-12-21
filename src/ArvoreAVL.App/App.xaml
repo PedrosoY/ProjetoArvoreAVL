@@ -110,6 +110,69 @@
                 </Setter>
             </Style>
 
+            <!-- Botão que abre o menu de animações (fica aceso enquanto o menu está aberto) -->
+            <Style x:Key="BotaoAlternar" TargetType="ToggleButton">
+                <Setter Property="Foreground" Value="{DynamicResource TextoFraco}"/>
+                <Setter Property="Padding" Value="8,5"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="b" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource BotaoHover}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource Texto}"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource BotaoHover}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource Texto}"/>
+                                    <!-- clique com o menu aberto só fecha o menu -->
+                                    <Setter Property="IsHitTestVisible" Value="False"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Opção liga/desliga (chavinha) -->
+            <Style x:Key="Opcao" TargetType="CheckBox">
+                <Setter Property="Foreground" Value="{DynamicResource Texto}"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Margin" Value="0,4"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="CheckBox">
+                            <Grid Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <Border x:Name="trilho" Grid.Column="1" Width="32" Height="18" CornerRadius="9"
+                                        Background="{DynamicResource Campo}" BorderBrush="{DynamicResource Borda}" BorderThickness="1">
+                                    <Ellipse x:Name="bolinha" Width="12" Height="12" Margin="2,0" HorizontalAlignment="Left"
+                                             Fill="{DynamicResource TextoFraco}"/>
+                                </Border>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="trilho" Property="Background" Value="{DynamicResource Destaque}"/>
+                                    <Setter TargetName="trilho" Property="BorderBrush" Value="{DynamicResource Destaque}"/>
+                                    <Setter TargetName="bolinha" Property="HorizontalAlignment" Value="Right"/>
+                                    <Setter TargetName="bolinha" Property="Fill" Value="White"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- Botão redondo com seta (voltar/avançar passos) -->
             <Style x:Key="BotaoSeta" TargetType="Button">
                 <Setter Property="Width" Value="42"/>

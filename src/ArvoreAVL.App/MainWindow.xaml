@@ -35,6 +35,32 @@
 
             <Button x:Name="BotaoTema" DockPanel.Dock="Right" Content="Tema claro" Style="{StaticResource BotaoTexto}"
                     Margin="12,0,0,0" Click="Tema_Click"/>
+            <Grid DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center">
+                <ToggleButton x:Name="BotaoAnimacoes" Content="Animações ▾" Style="{StaticResource BotaoAlternar}"
+                              ToolTip="Ligar ou desligar partes da animação"/>
+                <Popup IsOpen="{Binding IsChecked, ElementName=BotaoAnimacoes}" PlacementTarget="{Binding ElementName=BotaoAnimacoes}"
+                       Placement="Bottom" HorizontalOffset="-150" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True">
+                    <Border Background="{DynamicResource Superficie}" BorderBrush="{DynamicResource Borda}" BorderThickness="1"
+                            CornerRadius="8" Padding="14,10" Width="310" Margin="0,0,8,8">
+                        <Border.Effect><DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.35"/></Border.Effect>
+                        <StackPanel>
+                            <TextBlock Text="ANIMAÇÕES" Style="{StaticResource Titulo}" Margin="0,0,0,8"/>
+                            <CheckBox Tag="bola" Style="{StaticResource Opcao}" IsChecked="True" Checked="OpcaoAnimacao_Changed" Unchecked="OpcaoAnimacao_Changed"
+                                      Content="Inserção: valor desce comparando"/>
+                            <CheckBox Tag="procura" Style="{StaticResource Opcao}" IsChecked="True" Checked="OpcaoAnimacao_Changed" Unchecked="OpcaoAnimacao_Changed"
+                                      Content="Remoção: procura o nó e o sucessor"/>
+                            <CheckBox Tag="arco" Style="{StaticResource Opcao}" IsChecked="True" Checked="OpcaoAnimacao_Changed" Unchecked="OpcaoAnimacao_Changed"
+                                      Content="Rotação girando em arco"/>
+                            <CheckBox Tag="rastro" Style="{StaticResource Opcao}" IsChecked="True" Checked="OpcaoAnimacao_Changed" Unchecked="OpcaoAnimacao_Changed"
+                                      Content="Rastro do nó que sobe"/>
+                            <CheckBox Tag="anel" Style="{StaticResource Opcao}" IsChecked="True" Checked="OpcaoAnimacao_Changed" Unchecked="OpcaoAnimacao_Changed"
+                                      Content="Anel vermelho no desbalanceado"/>
+                            <CheckBox Tag="fator" Style="{StaticResource Opcao}" IsChecked="True" Checked="OpcaoAnimacao_Changed" Unchecked="OpcaoAnimacao_Changed"
+                                      Content="Fatores de balanceamento"/>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+            </Grid>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="Velocidade" Foreground="{DynamicResource TextoFraco}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <Border Background="{DynamicResource Campo}" BorderBrush="{DynamicResource Borda}" BorderThickness="1"

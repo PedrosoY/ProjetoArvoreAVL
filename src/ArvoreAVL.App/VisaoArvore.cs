@@ -13,7 +13,13 @@ public enum Destaque { Nenhum, Novo, Caminho, Achado, Rotacao, Remocao }
 /// Seta: o quadro é uma rotação (os nós giram em arco). Cursor: nó onde está o anel da busca.
 /// </summary>
 public sealed record Quadro(NoFoto<int>? Foto, IReadOnlyDictionary<int, Destaque> Destaques, string Legenda,
-                            bool MoverNos = true, Seta? Seta = null, int? Cursor = null);
+                            bool MoverNos = true, Seta? Seta = null, int? Cursor = null, Bola? Bola = null);
+
+/// <summary>
+/// Bola do valor que está sendo inserido. No = nó com que está comparando.
+/// VaiPara: null = está comparando ao lado do nó; true/false = desceu para o lugar vazio à esquerda/direita dele.
+/// </summary>
+public sealed record Bola(int Valor, int No, bool? VaiPara, string Texto);
 
 /// <summary>Rotação: qual nó subiu, qual desceu e o sentido (horário = à direita).</summary>
 public sealed record Seta(int Subiu, int Desceu, bool Horaria);
@@ -78,6 +84,14 @@ public sealed class VisaoArvore : FrameworkElement
     private Vector _panNoArraste;
 
     public double Velocidade { get; set; } = 1;
+
+    // Opções do menu "Animações"
+    public bool GiroEmArco { get; set; } = true;
+    public bool MostrarRastro { get; set; } = true;
+    public bool MostrarAnel { get; set; } = true;
+    public bool MostrarFator { get; set; } = true;
+
+    private Point? _bolaDe;              // onde a bola estava no quadro anterior (mundo)
     public bool Ocupada => _fila.Count > 0 || _t < 1 || _segurando;
 
     public event Action<string>? LegendaMudou;
@@ -123,6 +137,7 @@ public sealed class VisaoArvore : FrameworkElement
         _fatoresAntes = Fatores(quadro.Foto);
         _centroGiro = null;
         _noDoRastro = null;
+        _bolaDe = null;
         _t = 1;
         if (!_cameraManual) EnquadrarDireto();
         LegendaMudou?.Invoke(quadro.Legenda);
@@ -166,8 +181,9 @@ public sealed class VisaoArvore : FrameworkElement
     }
 
     private double DuracaoMovimento =>
-        (_centroGiro is not null ? 1050 : _atual.Cursor is not null ? 420 : 650) / Velocidade;
-    private double DuracaoPausa => (_atual.Cursor is not null ? 260 : 520) / Velocidade;
+        (_centroGiro is not null ? 1050 : _atual.Bola is not null ? 480 : _atual.Cursor is not null ? 420 : 650) / Velocidade;
+    private double DuracaoPausa =>
+        (_atual.Bola is { VaiPara: not null } ? 150 : _atual.Bola is not null ? 420 : _atual.Cursor is not null ? 300 : 520) / Velocidade;
 
     private void AoRenderizar(object? sender, EventArgs e)
     {
@@ -208,6 +224,7 @@ public sealed class VisaoArvore : FrameworkElement
         _anterior = _atual;
         _fatoresAntes = Fatores(_anterior.Foto);
         _de = _para;
+        _bolaDe = _anterior.Bola is { } bolaVelha && _de.ContainsKey(bolaVelha.No) ? LugarDaBola(bolaVelha, v => _de[v]) : null;
         _atual = quadro;
         _para = Posicionar(quadro.Foto);
         _t = 0;
@@ -218,7 +235,7 @@ public sealed class VisaoArvore : FrameworkElement
         _centroGiro = null;
         _noDoRastro = null;
         var seta = quadro.Seta ?? _anterior.Seta;
-        if (seta is not null && _de.ContainsKey(seta.Subiu) && _de.ContainsKey(seta.Desceu)
+        if (GiroEmArco && seta is not null && _de.ContainsKey(seta.Subiu) && _de.ContainsKey(seta.Desceu)
             && _para.ContainsKey(seta.Subiu) && _para.ContainsKey(seta.Desceu)
             && (_de[seta.Subiu] != _para[seta.Subiu]))
         {
@@ -324,12 +341,27 @@ public sealed class VisaoArvore : FrameworkElement
         }
         if (tem)
         {
-            // Nó novo: sai de onde o pai estava.
+            // Nó novo: se a bola trouxe o valor, sai de onde a bola parou.
+            if (_bolaDe is Point daBola) return daBola + (b - daBola) * e;
+            // Senão sai de onde o pai estava.
             var pai = PaiDe(_atual.Foto, v);
             var inicio = pai is int p && _de.TryGetValue(p, out var pp) ? pp : b - new Vector(0, EspacoY * 0.4);
             return inicio + (b - inicio) * Suave(Math.Min(1, _t * 1.3));
         }
-        return a;
+        // Nó removido: cai para fora da árvore.
+        return a + new Vector(Math.Sin(_t * 3) * 4, EspacoY * 1.4 * _t * _t);
+    }
+
+    /// <summary>Onde a bola fica (mundo): ao lado do nó comparado, ou no lugar vazio abaixo dele.</summary>
+    private static Point LugarDaBola(Bola b, Func<int, Point> pos)
+    {
+        var p = pos(b.No);
+        return b.VaiPara switch
+        {
+            null => p + new Vector(b.Valor < b.No ? -Raio * 2.4 : Raio * 2.4, 0), // ao lado, já do lado para onde vai
+            true => p + new Vector(-EspacoX * 0.6, EspacoY),
+            false => p + new Vector(EspacoX * 0.6, EspacoY),
+        };
     }
 
     // ---------- Desenho ----------
@@ -355,8 +387,8 @@ public sealed class VisaoArvore : FrameworkElement
         // Nós removidos: encolhem e somem.
         foreach (var v in saindo)
         {
-            double k = Faixa(0, 0.7, t);
-            DesenharNo(dc, v, Posicao(v), 1 - k, 1 - 0.4 * k, Cores(Destaque.Remocao), Cores(Destaque.Remocao), 0, null, null);
+            double k = Faixa(0.25, 1, t);
+            DesenharNo(dc, v, Posicao(v), 1 - k, 1 - 0.25 * k, Cores(Destaque.Remocao), Cores(Destaque.Remocao), 0, null, null);
         }
 
         // Nós da árvore.
@@ -369,13 +401,15 @@ public sealed class VisaoArvore : FrameworkElement
             var dVelho = novo ? dNovo : (_anterior.Destaques.TryGetValue(v, out var dv) ? dv : Destaque.Nenhum);
             int? fatorVelho = _fatoresAntes.TryGetValue(v, out var fv) ? fv : null;
 
-            double escala = novo ? 0.3 + 0.7 * ComQuique(Math.Min(1, t * 1.2)) : 1;
-            double opac = novo ? Faixa(0, 0.35, t) : 1;
+            bool veioDaBola = novo && _bolaDe is not null;
+            double escala = novo && !veioDaBola ? 0.3 + 0.7 * ComQuique(Math.Min(1, t * 1.2)) : 1;
+            double opac = novo && !veioDaBola ? Faixa(0, 0.35, t) : 1;
             DesenharNo(dc, v, Posicao(v), opac, escala, Cores(dVelho), Cores(dNovo), kCor, fatorVelho, no.Fator);
         }
 
-        DesenharRastro(dc);
+        if (MostrarRastro) DesenharRastro(dc);
         DesenharCursor(dc);
+        DesenharBola(dc);
 
         if (_atual.Foto is null)
             Escrever(dc, "Árvore vazia. Digite números no campo de cima e aperte Enter.",
@@ -413,7 +447,7 @@ public sealed class VisaoArvore : FrameworkElement
         double ruimAntes = fatorVelho is int fa && Math.Abs(fa) > 1 ? 1 : 0;
         double ruimAgora = fatorNovo is int fn && Math.Abs(fn) > 1 ? 1 : 0;
         double anel = ruimAntes + (ruimAgora - ruimAntes) * k;
-        if (anel > 0.01)
+        if (MostrarAnel && anel > 0.01)
         {
             dc.PushOpacity(anel * 0.55);
             dc.DrawEllipse(null, new Pen(B("Arvore.FatorRuim"), 2), centro, r + 6 * _zoom, r + 6 * _zoom);
@@ -425,7 +459,8 @@ public sealed class VisaoArvore : FrameworkElement
 
         // Fator: troca com um cruzamento suave quando muda.
         var lugar = new Point(centro.X + r * 0.92, centro.Y - r * 1.3);
-        if (fatorVelho is int fvel && fatorNovo is int fnov && fvel != fnov)
+        if (!MostrarFator) { }
+        else if (fatorVelho is int fvel && fatorNovo is int fnov && fvel != fnov)
         {
             dc.PushOpacity(1 - k); EscreverFator(dc, fvel, lugar); dc.Pop();
             dc.PushOpacity(k); EscreverFator(dc, fnov, lugar); dc.Pop();
@@ -494,6 +529,40 @@ public sealed class VisaoArvore : FrameworkElement
             }
             ponta.Freeze();
             dc.DrawGeometry(cor, null, ponta);
+        }
+        dc.Pop();
+    }
+
+    /// <summary>
+    /// Bola da inserção: vai da posição anterior até a nova fazendo uma curvinha para cima,
+    /// e mostra a comparação ("25 &lt; 50") quando chega.
+    /// </summary>
+    private void DesenharBola(DrawingContext dc)
+    {
+        if (_atual.Bola is not { } bola || !_para.ContainsKey(bola.No)) return;
+        double e = Suave(_t);
+        var alvo = LugarDaBola(bola, Posicao);
+        var origem = _bolaDe ?? alvo - new Vector(0, EspacoY * 0.6);
+        var meio = Meio(origem, alvo) - new Vector(0, Math.Min(30, (alvo - origem).Length * 0.25));
+        double u = 1 - e;
+        var pos = new Point(u * u * origem.X + 2 * u * e * meio.X + e * e * alvo.X,
+                            u * u * origem.Y + 2 * u * e * meio.Y + e * e * alvo.Y);
+        double opac = _bolaDe is null ? Faixa(0, 0.4, _t) : 1;
+
+        var (fundo, borda, texto) = Cores(Destaque.Novo);
+        var centro = ParaTela(pos);
+        double r = Raio * _zoom;
+        dc.PushOpacity(opac);
+        dc.DrawEllipse(null, new Pen(new SolidColorBrush(borda), 1) { DashStyle = DashStyles.Dot }, centro, r + 4 * _zoom, r + 4 * _zoom);
+        dc.DrawEllipse(new SolidColorBrush(fundo), new Pen(new SolidColorBrush(borda), 1.8), centro, r, r);
+        Escrever(dc, bola.Valor.ToString(CultureInfo.InvariantCulture), centro, 13.5 * _zoom, new SolidColorBrush(texto), centralizar: true, negrito: true);
+
+        if (bola.Texto.Length > 0)
+        {
+            dc.PushOpacity(Faixa(0.55, 1, _t));
+            Escrever(dc, bola.Texto, new Point(centro.X, centro.Y - r - 12 * Math.Max(0.8, _zoom)),
+                     12.5 * Math.Max(0.85, _zoom), B("Arvore.Caminho.Borda"), centralizar: true, negrito: true);
+            dc.Pop();
         }
         dc.Pop();
     }

@@ -44,20 +44,90 @@ public partial class MainWindow : Window
 
     // ---------- Operações ----------
 
+    // Opções do menu "Animações"
+    private bool _bolaNaInsercao = true;
+    private bool _procuraNaRemocao = true;
+
     private void Inserir(int valor)
     {
         _grupoPendente = $"Inserir {valor}";
+        var antes = _arvore.Foto();
+        var caminho = _arvore.Buscar(valor).Caminho;
         var r = _arvore.Inserir(valor);
         if (!r.Sucesso) { Avisar(r.Mensagem); Registrar(Categoria.Erro, r.Mensagem, QuadroAtual(r.Mensagem)); return; }
+        if (_bolaNaInsercao && antes is not null) AnimarDescida(valor, antes, caminho);
         Reproduzir(r);
+    }
+
+    /// <summary>
+    /// A bola com o valor começa na raiz, compara, desce para o filho certo e repete
+    /// até cair no lugar vazio onde vai entrar.
+    /// </summary>
+    private void AnimarDescida(int valor, NoFoto<int> foto, IReadOnlyList<int> caminho)
+    {
+        for (int i = 0; i < caminho.Count; i++)
+        {
+            int no = caminho[i];
+            bool esquerda = valor < no;
+            var destaques = caminho.Take(i + 1).ToDictionary(v => v, _ => Destaque.Caminho);
+            string comp = esquerda ? $"{valor} < {no}" : $"{valor} > {no}";
+            string legenda = $"Inserindo {valor}: {comp}, vai para a {(esquerda ? "esquerda" : "direita")}";
+            Visao.Enfileirar(new Quadro(foto, destaques, legenda, MoverNos: false, Bola: new Bola(valor, no, null, comp)));
+            if (i == caminho.Count - 1)
+                Visao.Enfileirar(new Quadro(foto, destaques, $"Inserindo {valor}: lugar vazio à {(esquerda ? "esquerda" : "direita")} de {no}",
+                                            MoverNos: false, Bola: new Bola(valor, no, esquerda, "")));
+        }
     }
 
     private void Remover(int valor)
     {
         _grupoPendente = $"Remover {valor}";
+        var antes = _arvore.Foto();
+        var caminho = _arvore.Buscar(valor).Caminho;
         var r = _arvore.Remover(valor);
         if (!r.Sucesso) { Avisar(r.Mensagem); Registrar(Categoria.Erro, r.Mensagem, QuadroAtual(r.Mensagem)); return; }
+        if (_procuraNaRemocao && antes is not null) AnimarProcura(valor, antes, caminho);
         Reproduzir(r);
+    }
+
+    /// <summary>
+    /// Remoção: o anel procura o valor; se o nó tem dois filhos, continua procurando o sucessor
+    /// (um passo à direita e depois tudo à esquerda).
+    /// </summary>
+    private void AnimarProcura(int valor, NoFoto<int> foto, IReadOnlyList<int> caminho)
+    {
+        var acesos = new Dictionary<int, Destaque>();
+        foreach (var no in caminho)
+        {
+            string legenda = no == valor ? $"Removendo {valor}: achou o {valor}"
+                           : valor < no ? $"Removendo {valor}: {valor} < {no}, vai para a esquerda"
+                           : $"Removendo {valor}: {valor} > {no}, vai para a direita";
+            acesos[no] = no == valor ? Destaque.Remocao : Destaque.Caminho;
+            Visao.Enfileirar(new Quadro(foto, new Dictionary<int, Destaque>(acesos), legenda, MoverNos: false, Cursor: no));
+        }
+
+        var alvo = Achar(foto, valor);
+        if (alvo is not { Esquerda: not null, Direita: not null }) return;
+
+        var n = alvo.Direita;
+        bool primeiro = true;
+        while (n is not null)
+        {
+            acesos[n.Valor] = Destaque.Caminho;
+            string legenda = primeiro
+                ? $"{valor} tem dois filhos: procura o sucessor, o menor à direita. Desce para {n.Valor}"
+                : n.Esquerda is null ? $"{n.Valor} não tem filho à esquerda: é o sucessor"
+                : $"Procurando o sucessor: desce à esquerda para {n.Valor}";
+            Visao.Enfileirar(new Quadro(foto, new Dictionary<int, Destaque>(acesos), legenda, MoverNos: false, Cursor: n.Valor));
+            primeiro = false;
+            n = n.Esquerda;
+        }
+    }
+
+    private static NoFoto<int>? Achar(NoFoto<int>? n, int v)
+    {
+        while (n is not null && n.Valor != v) n = v < n.Valor ? n.Esquerda : n.Direita;
+        return n;
     }
 
     private void Buscar(int valor)
@@ -279,6 +349,22 @@ public partial class MainWindow : Window
         Visao.MostrarFixo(inicio);
         Visao.Enfileirar(inicio with { MoverNos = false }); // pausa para ver a árvore antes
         Inserir(ultimo);
+    }
+
+    private void OpcaoAnimacao_Changed(object sender, RoutedEventArgs e)
+    {
+        if (Visao is null || sender is not CheckBox { Tag: string chave } caixa) return;
+        bool ligado = caixa.IsChecked == true;
+        switch (chave)
+        {
+            case "bola": _bolaNaInsercao = ligado; break;
+            case "procura": _procuraNaRemocao = ligado; break;
+            case "arco": Visao.GiroEmArco = ligado; break;
+            case "rastro": Visao.MostrarRastro = ligado; break;
+            case "anel": Visao.MostrarAnel = ligado; break;
+            case "fator": Visao.MostrarFator = ligado; break;
+        }
+        Visao.InvalidateVisual();
     }
 
     private void Velocidade_Checked(object sender, RoutedEventArgs e)
