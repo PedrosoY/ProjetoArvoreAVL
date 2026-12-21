@@ -31,6 +31,8 @@ dotnet test
 - O número pequeno ao lado de cada nó é o fator de balanceamento
   (altura esquerda − altura direita). Fica vermelho quando passa de ±1,
   logo antes da rotação.
+- **Ver rotação** mostra um exemplo pronto de cada caso (simples à direita/esquerda,
+  dupla à direita/esquerda). Durante a rotação uma seta curva mostra o sentido do giro.
 - O **Registro** lista cada passo. Clique numa linha para ver a árvore
   naquele momento.
 - Roda do mouse dá zoom, arrastar move o desenho, **Centralizar** volta ao normal.

@@ -44,7 +44,14 @@
                 </StackPanel>
             </DockPanel>
 
-            <TextBlock x:Name="Mensagem" Grid.Row="1" Foreground="#C0392B" Margin="2,6,0,0" Visibility="Collapsed"/>
+            <DockPanel Grid.Row="1" Margin="0,10,0,0" LastChildFill="True">
+                <TextBlock DockPanel.Dock="Left" Text="Ver rotação:" Foreground="{StaticResource TintaFraca}" VerticalAlignment="Center" Margin="2,0,10,0"/>
+                <Button DockPanel.Dock="Left" Content="Simples à direita (LL)" Tag="50 30 70 20 40|10" Style="{StaticResource Botao}" Padding="10,4" Click="Exemplo_Click"/>
+                <Button DockPanel.Dock="Left" Content="Simples à esquerda (RR)" Tag="30 20 50 40 60|70" Style="{StaticResource Botao}" Padding="10,4" Click="Exemplo_Click"/>
+                <Button DockPanel.Dock="Left" Content="Dupla à direita (LR)" Tag="50 20 70 10 30|25" Style="{StaticResource Botao}" Padding="10,4" Click="Exemplo_Click"/>
+                <Button DockPanel.Dock="Left" Content="Dupla à esquerda (RL)" Tag="30 20 60 50 70|55" Style="{StaticResource Botao}" Padding="10,4" Click="Exemplo_Click"/>
+                <TextBlock x:Name="Mensagem" Foreground="#C0392B" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+            </DockPanel>
 
             <Border Grid.Row="2" Margin="0,10,0,0" Background="White" BorderBrush="{StaticResource Linha}" BorderThickness="1" CornerRadius="6">
                 <Grid>

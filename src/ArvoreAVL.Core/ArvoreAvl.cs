@@ -162,8 +162,9 @@ public sealed class ArvoreAvl<T> where T : IComparable<T>
                 if (Fator(no.Esquerda!) >= 0)
                 {
                     Registrar(resultado, new Rotacao<T>(TipoRotacao.SimplesDireita, no.Valor));
+                    var desceu = no;
                     no = RotacionarDireita(no);
-                    PassoRotacao(resultado, resultado.Rotacoes[^1].Descricao, no);
+                    PassoRotacao(resultado, resultado.Rotacoes[^1].Descricao, no, desceu, Sentido.Direita);
                 }
                 else
                 {
@@ -171,9 +172,10 @@ public sealed class ArvoreAvl<T> where T : IComparable<T>
                     Registrar(resultado, rot);
                     var filho = no.Esquerda!;
                     RotacionarEsquerda(filho);
-                    PassoRotacao(resultado, $"{rot.Descricao}: 1ª parte, à esquerda em {filho.Valor}", no.Esquerda!);
+                    PassoRotacao(resultado, $"{rot.Descricao}: 1ª parte, à esquerda em {filho.Valor}", no.Esquerda!, filho, Sentido.Esquerda);
+                    var desceu = no;
                     no = RotacionarDireita(no);
-                    PassoRotacao(resultado, $"{rot.Descricao}: 2ª parte, à direita em {rot.No}", no);
+                    PassoRotacao(resultado, $"{rot.Descricao}: 2ª parte, à direita em {rot.No}", no, desceu, Sentido.Direita);
                 }
             }
             else if (fator < -1)
@@ -181,8 +183,9 @@ public sealed class ArvoreAvl<T> where T : IComparable<T>
                 if (Fator(no.Direita!) <= 0)
                 {
                     Registrar(resultado, new Rotacao<T>(TipoRotacao.SimplesEsquerda, no.Valor));
+                    var desceu = no;
                     no = RotacionarEsquerda(no);
-                    PassoRotacao(resultado, resultado.Rotacoes[^1].Descricao, no);
+                    PassoRotacao(resultado, resultado.Rotacoes[^1].Descricao, no, desceu, Sentido.Esquerda);
                 }
                 else
                 {
@@ -190,9 +193,10 @@ public sealed class ArvoreAvl<T> where T : IComparable<T>
                     Registrar(resultado, rot);
                     var filho = no.Direita!;
                     RotacionarDireita(filho);
-                    PassoRotacao(resultado, $"{rot.Descricao}: 1ª parte, à direita em {filho.Valor}", no.Direita!);
+                    PassoRotacao(resultado, $"{rot.Descricao}: 1ª parte, à direita em {filho.Valor}", no.Direita!, filho, Sentido.Direita);
+                    var desceu = no;
                     no = RotacionarEsquerda(no);
-                    PassoRotacao(resultado, $"{rot.Descricao}: 2ª parte, à esquerda em {rot.No}", no);
+                    PassoRotacao(resultado, $"{rot.Descricao}: 2ª parte, à esquerda em {rot.No}", no, desceu, Sentido.Esquerda);
                 }
             }
 
@@ -202,8 +206,8 @@ public sealed class ArvoreAvl<T> where T : IComparable<T>
 
     private static void Registrar(ResultadoOperacao<T> r, Rotacao<T> rot) => r.Rotacoes.Add(rot);
 
-    private void PassoRotacao(ResultadoOperacao<T> r, string descricao, NoAvl<T> novaRaizDaSubarvore)
-        => r.Passos.Add(new Passo<T>(TipoPasso.Rotacao, descricao, Foto(), new[] { novaRaizDaSubarvore.Valor }));
+    private void PassoRotacao(ResultadoOperacao<T> r, string descricao, NoAvl<T> subiu, NoAvl<T> desceu, Sentido sentido)
+        => r.Passos.Add(new Passo<T>(TipoPasso.Rotacao, descricao, Foto(), new[] { subiu.Valor, desceu.Valor }, sentido));
 
     private NoAvl<T> RotacionarDireita(NoAvl<T> y)
     {

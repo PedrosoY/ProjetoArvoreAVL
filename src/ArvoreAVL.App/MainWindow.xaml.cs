@@ -100,10 +100,13 @@ public partial class MainWindow : Window
 
             // Mostra quem ficou desbalanceado antes da rotação.
             string legenda = passo.Descricao;
-            if (NoDesbalanceadoMaisFundo(passo.Arvore) is { } d)
+            if (passo.Tipo != TipoPasso.Rotacao && NoDesbalanceadoMaisFundo(passo.Arvore) is { } d)
                 legenda += $"  ·  {d.Valor} ficou com fator {FormatarFator(d.Fator)}";
 
-            var quadro = new Quadro(passo.Arvore, destaques, legenda);
+            var seta = passo.Sentido is { } sentido && passo.Destaques.Count >= 2
+                ? new Seta(passo.Destaques[0], passo.Destaques[1], Horaria: sentido == Sentido.Direita)
+                : null;
+            var quadro = new Quadro(passo.Arvore, destaques, legenda, Seta: seta);
             Visao.Enfileirar(quadro);
 
             var (rotulo, cor) = passo.Tipo switch
@@ -238,6 +241,30 @@ public partial class MainWindow : Window
             if (Comando.TentarLer(linha, out var comando, out var erro)) Executar(comando!);
             else Registrar("Erro", $"Linha {linhaNum}: {erro}", CorRemocao, QuadroAtual(""));
         }
+    }
+
+    /// <summary>
+    /// Monta uma árvore pequena já balanceada e insere um último valor que força a rotação escolhida.
+    /// Tag do botão: "valores iniciais|valor que causa a rotação".
+    /// </summary>
+    private void Exemplo_Click(object sender, RoutedEventArgs e)
+    {
+        var botao = (Button)sender;
+        var partes = ((string)botao.Tag).Split('|');
+        var iniciais = partes[0].Split(' ').Select(int.Parse);
+        int ultimo = int.Parse(partes[1]);
+
+        Limpar_Click(sender, e);
+        foreach (var v in iniciais) _arvore.Inserir(v);
+        AtualizarResumo();
+
+        string nome = botao.Content.ToString()!;
+        string titulo = $"Exemplo: rotação {char.ToLower(nome[0])}{nome[1..]}";
+        var inicio = QuadroAtual($"{titulo}. Agora vamos inserir {ultimo}…");
+        Registrar("Exemplo", $"{titulo}. Árvore inicial: {partes[0]}", CorInfo, inicio);
+        Visao.MostrarFixo(inicio);
+        Visao.Enfileirar(inicio with { MoverNos = false }); // pausa para ver a árvore antes
+        Inserir(ultimo);
     }
 
     private void Velocidade_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)

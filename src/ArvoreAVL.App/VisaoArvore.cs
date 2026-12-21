@@ -9,7 +9,10 @@ namespace ArvoreAVL.App;
 public enum Destaque { Nenhum, Novo, Caminho, Achado, Rotacao, Remocao }
 
 /// <summary>Um quadro da animação: a árvore, os nós destacados e o texto que explica o momento.</summary>
-public sealed record Quadro(NoFoto<int>? Foto, IReadOnlyDictionary<int, Destaque> Destaques, string Legenda, bool MoverNos = true);
+public sealed record Quadro(NoFoto<int>? Foto, IReadOnlyDictionary<int, Destaque> Destaques, string Legenda, bool MoverNos = true, Seta? Seta = null);
+
+/// <summary>Seta curva desenhada durante uma rotação: gira em volta da aresta entre o nó que sobe e o que desce.</summary>
+public sealed record Seta(int Subiu, int Desceu, bool Horaria);
 
 /// <summary>
 /// Desenha a árvore e anima a passagem de um quadro para o outro:
@@ -21,7 +24,7 @@ public sealed class VisaoArvore : FrameworkElement
     private const double Raio = 19;
     private const double EspacoX = 48;
     private const double EspacoY = 74;
-    private const double MargemTopo = 56;
+    private const double MargemTopo = 100;
 
     // Cores
     private static readonly Brush Fundo = Congelar(new SolidColorBrush(Colors.White));
@@ -129,7 +132,7 @@ public sealed class VisaoArvore : FrameworkElement
         CompositionTarget.Rendering -= AoRenderizar;
     }
 
-    private double DuracaoMovimento => 600 / Velocidade;
+    private double DuracaoMovimento => (_atual.Seta is null ? 600 : 1100) / Velocidade; // rotação anda mais devagar
     private double DuracaoPausa => 450 / Velocidade;
 
     private void AoRenderizar(object? sender, EventArgs e)
@@ -269,8 +272,68 @@ public sealed class VisaoArvore : FrameworkElement
             DesenharNo(dc, no.Valor, no.Fator, PosAtual(no.Valor), opacidade, d);
         }
 
+        if (_atual.Seta is { } seta && _para.ContainsKey(seta.Subiu) && _para.ContainsKey(seta.Desceu))
+            DesenharSeta(dc, seta, PosAtual(seta.Subiu), PosAtual(seta.Desceu), e);
+
         if (_atual.Foto is null)
             Escrever(dc, "Árvore vazia. Digite um número e aperte Enter.", new Point(ActualWidth / 2, ActualHeight / 2 - 10), 14, TextoFator, centralizar: true);
+    }
+
+    private static readonly Pen PenSeta = Congelar(new Pen(Cor("#2E5BDA"), 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+    private static readonly Brush PontaSeta = Congelar(Cor("#2E5BDA"));
+
+    /// <summary>
+    /// Arco com ponta de seta em volta do meio da aresta "subiu–desceu", crescendo junto com a animação.
+    /// Horária = rotação à direita, anti-horária = rotação à esquerda. Fica por cima da árvore.
+    /// </summary>
+    private void DesenharSeta(DrawingContext dc, Seta seta, Point subiu, Point desceu, double progresso)
+    {
+        var a = ParaTela(subiu);
+        var b = ParaTela(desceu);
+        var centro = new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+        double raio = (a - b).Length / 2 + Raio * _zoom * 0.7;
+        if (raio < 4) return;
+
+        // Ângulos em graus na tela (y para baixo): 270° é "em cima".
+        // Direita: passa por cima da esquerda para a direita (horário). Esquerda: o contrário.
+        const double inicio = 205, fim = 335;
+        double de = seta.Horaria ? inicio : fim;
+        double ate = de + (seta.Horaria ? 1 : -1) * (fim - inicio) * Math.Max(0.02, Math.Pow(progresso, 0.6));
+
+        Point NoArco(double graus) => new(centro.X + raio * Math.Cos(graus * Math.PI / 180), centro.Y + raio * Math.Sin(graus * Math.PI / 180));
+        var p0 = NoArco(de);
+        var p1 = NoArco(ate);
+
+        var arco = new StreamGeometry();
+        using (var g = arco.Open())
+        {
+            g.BeginFigure(p0, false, false);
+            g.ArcTo(p1, new Size(raio, raio), 0, Math.Abs(ate - de) > 180, seta.Horaria ? SweepDirection.Clockwise : SweepDirection.Counterclockwise, true, true);
+        }
+        arco.Freeze();
+
+        // Ponta: tangente ao arco no ponto final.
+        double rad = ate * Math.PI / 180;
+        var tangente = seta.Horaria ? new Vector(-Math.Sin(rad), Math.Cos(rad)) : new Vector(Math.Sin(rad), -Math.Cos(rad));
+        var normal = new Vector(-tangente.Y, tangente.X);
+        double t = 9 * Math.Max(0.6, _zoom);
+        var ponta = new StreamGeometry();
+        using (var g = ponta.Open())
+        {
+            g.BeginFigure(p1 + tangente * t, true, true);
+            g.LineTo(p1 - tangente * t * 0.4 + normal * t * 0.75, false, false);
+            g.LineTo(p1 - tangente * t * 0.4 - normal * t * 0.75, false, false);
+        }
+        ponta.Freeze();
+
+        dc.PushOpacity(0.9);
+        dc.DrawGeometry(null, PenSeta, arco);
+        dc.DrawGeometry(PontaSeta, null, ponta);
+        dc.Pop();
+
+        // Rótulo do sentido, acima do arco.
+        Escrever(dc, seta.Horaria ? "gira à direita" : "gira à esquerda", new Point(centro.X, centro.Y - raio - 13 * Math.Max(0.8, _zoom)),
+                 11.5 * Math.Max(0.8, _zoom), PontaSeta, centralizar: true, negrito: true);
     }
 
     private void Linha(DrawingContext dc, Point a, Point b)

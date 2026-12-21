@@ -36,8 +36,11 @@ public sealed record Rotacao<T>(TipoRotacao Tipo, T No)
 
 public enum TipoPasso { Insercao, Remocao, Rotacao, Busca, Aviso }
 
-/// <summary>Um momento da operação: a árvore naquele instante e os nós que devem aparecer em destaque.</summary>
-public sealed record Passo<T>(TipoPasso Tipo, string Descricao, NoFoto<T>? Arvore, IReadOnlyList<T> Destaques);
+public enum Sentido { Direita, Esquerda }
+
+/// <summary>Um momento da operação: a árvore naquele instante e os nós que devem aparecer em destaque.
+/// Em rotações, Sentido diz para que lado girou e Destaques[0] é o nó que subiu, Destaques[1] o que desceu.</summary>
+public sealed record Passo<T>(TipoPasso Tipo, string Descricao, NoFoto<T>? Arvore, IReadOnlyList<T> Destaques, Sentido? Sentido = null);
 
 public sealed class ResultadoOperacao<T>
 {

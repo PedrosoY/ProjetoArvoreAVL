@@ -115,6 +115,22 @@ public class ArvoreAvlTestes
         Assert.Equal(0, r.Passos[^1].Arvore!.Fator);
     }
 
+    [Theory]
+    [InlineData(new[] { 30, 20, 10 }, new[] { Sentido.Direita })]
+    [InlineData(new[] { 10, 20, 30 }, new[] { Sentido.Esquerda })]
+    [InlineData(new[] { 30, 10, 20 }, new[] { Sentido.Esquerda, Sentido.Direita })]
+    [InlineData(new[] { 10, 30, 20 }, new[] { Sentido.Direita, Sentido.Esquerda })]
+    public void Passos_de_rotacao_dizem_o_sentido_e_quem_subiu(int[] valores, Sentido[] sentidos)
+    {
+        var a = Criar(valores[..^1]);
+        var r = a.Inserir(valores[^1]);
+        var rotacoes = r.Passos.Where(p => p.Tipo == TipoPasso.Rotacao).ToList();
+
+        Assert.Equal(sentidos, rotacoes.Select(p => p.Sentido!.Value));
+        // Na última rotação quem sobe é a nova raiz (20).
+        Assert.Equal(20, rotacoes[^1].Destaques[0]);
+    }
+
     // ---------- Repetidos ----------
 
     [Fact]
