@@ -8,32 +8,38 @@ namespace ArvoreAVL.App;
 
 public enum Destaque { Nenhum, Novo, Caminho, Achado, Rotacao, Remocao }
 
-/// <summary>Um quadro da animação: a árvore, os nós destacados e o texto que explica o momento.</summary>
-public sealed record Quadro(NoFoto<int>? Foto, IReadOnlyDictionary<int, Destaque> Destaques, string Legenda, bool MoverNos = true, Seta? Seta = null);
+/// <summary>
+/// Um quadro da animação: a árvore, os nós destacados e o texto que explica o momento.
+/// Seta: o quadro é uma rotação (os nós giram em arco). Cursor: nó onde está o anel da busca.
+/// </summary>
+public sealed record Quadro(NoFoto<int>? Foto, IReadOnlyDictionary<int, Destaque> Destaques, string Legenda,
+                            bool MoverNos = true, Seta? Seta = null, int? Cursor = null);
 
-/// <summary>Seta curva desenhada durante uma rotação: gira em volta da aresta entre o nó que sobe e o que desce.</summary>
+/// <summary>Rotação: qual nó subiu, qual desceu e o sentido (horário = à direita).</summary>
 public sealed record Seta(int Subiu, int Desceu, bool Horaria);
 
 /// <summary>
-/// Desenha a árvore e anima a passagem de um quadro para o outro:
-/// os nós deslizam da posição antiga para a nova, os que chegam aparecem e os que saem somem.
+/// Desenha a árvore e anima a passagem de um quadro para o outro.
+/// - Nas rotações os nós giram em arco em volta da aresta que está girando, deixando um rastro fino.
+/// - Arestas antigas somem e as novas aparecem aos poucos (nada troca de uma vez).
+/// - Nó novo sai do pai e cresce; nó removido encolhe e some.
+/// - Cores e fatores mudam com transição; nó desbalanceado ganha um anel vermelho.
+/// - Na busca, um anel percorre o caminho pelas arestas.
 /// Roda do mouse = zoom, arrastar = mover.
 /// </summary>
 public sealed class VisaoArvore : FrameworkElement
 {
-    private const double Raio = 19;
-    private const double EspacoX = 48;
-    private const double EspacoY = 74;
+    private const double Raio = 20;
+    private const double EspacoX = 50;
+    private const double EspacoY = 78;
     private const double MargemTopo = 100;
 
-    // Cores: lidas do tema atual (Temas/Escuro.xaml ou Temas/Claro.xaml) a cada desenho.
-    private Brush B(string chave) => TryFindResource(chave) as Brush ?? Brushes.Magenta;
-    private Brush Fundo => B("Superficie");
-    private Pen Aresta => new(B("Arvore.Aresta"), 1.4);
-    private Brush TextoFator => B("Arvore.Fator");
-    private Brush FatorRuim => B("Arvore.FatorRuim");
+    // ---------- Cores do tema ----------
 
-    private (Brush fundo, Pen borda, Brush texto) EstiloDe(Destaque d)
+    private Brush B(string chave) => TryFindResource(chave) as Brush ?? Brushes.Magenta;
+    private Color C(string chave) => (B(chave) as SolidColorBrush)?.Color ?? Colors.Magenta;
+
+    private (Color fundo, Color borda, Color texto) Cores(Destaque d)
     {
         string nome = d switch
         {
@@ -44,20 +50,25 @@ public sealed class VisaoArvore : FrameworkElement
             Destaque.Remocao => "Remocao",
             _ => "No",
         };
-        var texto = d == Destaque.Achado ? B("Arvore.Achado.Texto") : B("Arvore.No.Texto");
-        return (B($"Arvore.{nome}.Fundo"), new Pen(B($"Arvore.{nome}.Borda"), 1.6), texto);
+        var texto = d == Destaque.Achado ? C("Arvore.Achado.Texto") : C("Arvore.No.Texto");
+        return (C($"Arvore.{nome}.Fundo"), C($"Arvore.{nome}.Borda"), texto);
     }
+
+    // ---------- Estado da animação ----------
 
     private readonly Queue<Quadro> _fila = new();
     private Quadro _atual = new(null, new Dictionary<int, Destaque>(), "");
-    private NoFoto<int>? _fotoAnterior;
+    private Quadro _anterior = new(null, new Dictionary<int, Destaque>(), "");
     private Dictionary<int, Point> _de = new();
     private Dictionary<int, Point> _para = new();
+    private Dictionary<int, int> _fatoresAntes = new();
+    private Point? _centroGiro;          // centro do arco nas rotações
+    private int? _noDoRastro;            // nó cujo caminho em arco deixa o rastro
 
     private bool _rodando;
     private TimeSpan _inicioQuadro;
-    private double _t = 1;              // 0..1 do movimento do quadro atual
-    private bool _segurando;            // pausa depois do movimento, antes do próximo quadro
+    private double _t = 1;               // 0..1 do movimento do quadro atual
+    private bool _segurando;             // pausa depois do movimento, antes do próximo quadro
 
     // Câmera
     private double _zoom = 1, _zoomDe = 1, _zoomPara = 1;
@@ -88,8 +99,7 @@ public sealed class VisaoArvore : FrameworkElement
         Iniciar();
     }
 
-    /// <summary>Mostra um quadro na hora, sem animar e descartando o que estava na fila.</summary>
-    /// <summary>Vai até o quadro animando a partir do que está na tela (usado pelas setas e pelo histórico).</summary>
+    /// <summary>Vai até o quadro animando a partir do que está na tela (setas e histórico).</summary>
     public void IrPara(Quadro quadro)
     {
         Parar();
@@ -100,15 +110,19 @@ public sealed class VisaoArvore : FrameworkElement
         Iniciar();
     }
 
+    /// <summary>Mostra um quadro na hora, sem animar e descartando o que estava na fila.</summary>
     public void MostrarFixo(Quadro quadro)
     {
         Parar();
         _fila.Clear();
         _segurando = false;
+        _anterior = quadro;
         _atual = quadro;
-        _fotoAnterior = quadro.Foto;
         _para = Posicionar(quadro.Foto);
         _de = new Dictionary<int, Point>(_para);
+        _fatoresAntes = Fatores(quadro.Foto);
+        _centroGiro = null;
+        _noDoRastro = null;
         _t = 1;
         if (!_cameraManual) EnquadrarDireto();
         LegendaMudou?.Invoke(quadro.Legenda);
@@ -130,6 +144,8 @@ public sealed class VisaoArvore : FrameworkElement
         CalcularEnquadramento();
         _zoomDe = _zoom; _panDe = _pan;
         _de = new Dictionary<int, Point>(_para);
+        _anterior = _atual;
+        _centroGiro = null;
         Iniciar();
     }
 
@@ -149,8 +165,9 @@ public sealed class VisaoArvore : FrameworkElement
         CompositionTarget.Rendering -= AoRenderizar;
     }
 
-    private double DuracaoMovimento => (_atual.Seta is null ? 600 : 1100) / Velocidade; // rotação anda mais devagar
-    private double DuracaoPausa => 450 / Velocidade;
+    private double DuracaoMovimento =>
+        (_centroGiro is not null ? 1050 : _atual.Cursor is not null ? 420 : 650) / Velocidade;
+    private double DuracaoPausa => (_atual.Cursor is not null ? 260 : 520) / Velocidade;
 
     private void AoRenderizar(object? sender, EventArgs e)
     {
@@ -160,14 +177,12 @@ public sealed class VisaoArvore : FrameworkElement
 
         double movimento = _atual.MoverNos ? DuracaoMovimento : 0;
         _t = movimento <= 0 ? 1 : Math.Min(1, ms / movimento);
-        double e2 = Suavizar(_t);
+        double e2 = Suave(_t);
         _zoom = _zoomDe + (_zoomPara - _zoomDe) * e2;
         _pan = _panDe + (_panPara - _panDe) * e2;
 
         _segurando = _t >= 1 && ms < movimento + DuracaoPausa;
-        bool acabouQuadro = _t >= 1 && !_segurando;
-
-        if (acabouQuadro)
+        if (_t >= 1 && !_segurando)
         {
             if (_fila.Count > 0)
             {
@@ -177,6 +192,9 @@ public sealed class VisaoArvore : FrameworkElement
             else
             {
                 _de = new Dictionary<int, Point>(_para);
+                _anterior = _atual;
+                _fatoresAntes = Fatores(_atual.Foto);
+                _centroGiro = null;
                 _zoomDe = _zoomPara; _panDe = _panPara;
                 Parar();
             }
@@ -187,19 +205,43 @@ public sealed class VisaoArvore : FrameworkElement
     private void ProximoQuadro()
     {
         var quadro = _fila.Dequeue();
-        _fotoAnterior = _atual.Foto;
+        _anterior = _atual;
+        _fatoresAntes = Fatores(_anterior.Foto);
         _de = _para;
         _atual = quadro;
         _para = Posicionar(quadro.Foto);
         _t = 0;
         _segurando = false;
+
+        // Rotação indo para frente (seta no quadro novo) ou voltando (seta no quadro anterior):
+        // os nós giram em volta do meio da aresta subiu–desceu.
+        _centroGiro = null;
+        _noDoRastro = null;
+        var seta = quadro.Seta ?? _anterior.Seta;
+        if (seta is not null && _de.ContainsKey(seta.Subiu) && _de.ContainsKey(seta.Desceu)
+            && _para.ContainsKey(seta.Subiu) && _para.ContainsKey(seta.Desceu)
+            && (_de[seta.Subiu] != _para[seta.Subiu]))
+        {
+            var m1 = Meio(_de[seta.Subiu], _de[seta.Desceu]);
+            var m2 = Meio(_para[seta.Subiu], _para[seta.Desceu]);
+            _centroGiro = Meio(m1, m2);
+            _noDoRastro = seta.Subiu;
+        }
+
         _zoomDe = _zoom; _panDe = _pan;
         if (!_cameraManual) CalcularEnquadramento();
         else { _zoomPara = _zoom; _panPara = _pan; }
         LegendaMudou?.Invoke(quadro.Legenda);
     }
 
-    private static double Suavizar(double t) => t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
+    // ---------- Curvas de tempo ----------
+
+    private static double Suave(double t) => t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
+    private static double Faixa(double a, double b, double t) { double x = Math.Clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+    private static double ComQuique(double t) { const double c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.Pow(t - 1, 3) + c1 * Math.Pow(t - 1, 2); }
+    private static Point Meio(Point a, Point b) => new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+    private static Color Misturar(Color a, Color b, double k) => Color.FromArgb(
+        (byte)(a.A + (b.A - a.A) * k), (byte)(a.R + (b.R - a.R) * k), (byte)(a.G + (b.G - a.G) * k), (byte)(a.B + (b.B - a.B) * k));
 
     // ---------- Posições (x pela ordem em-ordem, y pela profundidade) ----------
 
@@ -222,14 +264,16 @@ public sealed class VisaoArvore : FrameworkElement
         return pos;
     }
 
+    private static Dictionary<int, int> Fatores(NoFoto<int>? raiz) => Nos(raiz).ToDictionary(n => n.Valor, n => n.Fator);
+
     private void CalcularEnquadramento()
     {
         if (_para.Count == 0 || ActualWidth <= 0) { _zoomPara = 1; _panPara = default; return; }
         double minX = _para.Values.Min(p => p.X) - Raio, maxX = _para.Values.Max(p => p.X) + Raio;
         double maxY = _para.Values.Max(p => p.Y) + Raio;
-        double zx = (ActualWidth - 60) / (maxX - minX);
-        double zy = (ActualHeight - MargemTopo - 70) / (maxY + Raio);
-        _zoomPara = Math.Clamp(Math.Min(zx, zy), 0.25, 1.6);
+        double zx = (ActualWidth - 140) / (maxX - minX);   // espaço para as setas dos lados
+        double zy = (ActualHeight - MargemTopo - 80) / (maxY + Raio);
+        _zoomPara = Math.Clamp(Math.Min(zx, zy), 0.25, 1.3);
         _panPara = default;
     }
 
@@ -243,146 +287,234 @@ public sealed class VisaoArvore : FrameworkElement
     private Point ParaTela(Point mundo) =>
         new(ActualWidth / 2 + _pan.X + mundo.X * _zoom, MargemTopo + _pan.Y + mundo.Y * _zoom);
 
+    /// <summary>Posição do nó no instante atual (mundo).</summary>
+    private Point Posicao(int v)
+    {
+        bool tinha = _de.TryGetValue(v, out var a);
+        bool tem = _para.TryGetValue(v, out var b);
+        double e = Suave(_t);
+
+        if (tinha && tem)
+        {
+            if (a == b) return a;
+            if (_centroGiro is Point c)
+            {
+                // Gira em arco em volta do centro, no sentido mais curto (é o sentido da rotação).
+                var va = a - c; var vb = b - c;
+                double ta = Math.Atan2(va.Y, va.X), tb = Math.Atan2(vb.Y, vb.X);
+                double dt = tb - ta;
+                while (dt > Math.PI) dt -= 2 * Math.PI;
+                while (dt < -Math.PI) dt += 2 * Math.PI;
+                double ang = ta + dt * e;
+                double r = va.Length + (vb.Length - va.Length) * e;
+                return new Point(c.X + r * Math.Cos(ang), c.Y + r * Math.Sin(ang));
+            }
+            // Movimento longo (ex.: sucessor subindo na remoção) vai em curva por cima, sem cruzar a árvore.
+            var d = b - a;
+            if (d.Length > EspacoX * 1.5)
+            {
+                var perp = new Vector(-d.Y, d.X);
+                perp.Normalize();
+                if (perp.Y > 0) perp = -perp;
+                var ctrl = a + d / 2 + perp * d.Length * 0.3;
+                double u = 1 - e;
+                return new Point(u * u * a.X + 2 * u * e * ctrl.X + e * e * b.X, u * u * a.Y + 2 * u * e * ctrl.Y + e * e * b.Y);
+            }
+            return a + d * e;
+        }
+        if (tem)
+        {
+            // Nó novo: sai de onde o pai estava.
+            var pai = PaiDe(_atual.Foto, v);
+            var inicio = pai is int p && _de.TryGetValue(p, out var pp) ? pp : b - new Vector(0, EspacoY * 0.4);
+            return inicio + (b - inicio) * Suave(Math.Min(1, _t * 1.3));
+        }
+        return a;
+    }
+
     // ---------- Desenho ----------
 
     protected override void OnRender(DrawingContext dc)
     {
-        dc.DrawRectangle(Fundo, null, new Rect(RenderSize));
-        double e = Suavizar(_t);
+        dc.DrawRectangle(B("Superficie"), null, new Rect(RenderSize));
+        double t = _t;
 
-        Point PosAtual(int v) =>
-            _de.TryGetValue(v, out var a) && _para.TryGetValue(v, out var b)
-                ? new Point(a.X + (b.X - a.X) * e, a.Y + (b.Y - a.Y) * e)
-                : _para.TryGetValue(v, out var c) ? c : _de[v];
-
-        var saindo = _de.Keys.Where(v => !_para.ContainsKey(v)).ToHashSet();
+        var saindo = _de.Keys.Where(v => !_para.ContainsKey(v)).ToList();
         var entrando = _para.Keys.Where(v => !_de.ContainsKey(v)).ToHashSet();
 
-        // Arestas que somem (de nós que saíram)
-        if (e < 1 && saindo.Count > 0)
+        // Arestas: as que continuam ficam; as antigas somem e as novas aparecem com sobreposição,
+        // para nunca ficar nó solto no meio do movimento.
+        var antigas = Arestas(_anterior.Foto).ToHashSet();
+        var novas = Arestas(_atual.Foto).ToHashSet();
+        var corAresta = B("Arvore.Aresta");
+        foreach (var a in antigas.Except(novas))
+            Linha(dc, a, corAresta, 1 - Faixa(0.25, 0.75, t));
+        foreach (var a in novas)
+            Linha(dc, a, corAresta, antigas.Contains(a) ? 1 : Faixa(0.2, 0.7, t));
+
+        // Nós removidos: encolhem e somem.
+        foreach (var v in saindo)
         {
-            dc.PushOpacity(1 - e);
-            foreach (var (pai, filho) in Arestas(_fotoAnterior))
-                if (saindo.Contains(pai) || saindo.Contains(filho))
-                    Linha(dc, PosAtual(pai), PosAtual(filho));
+            double k = Faixa(0, 0.7, t);
+            DesenharNo(dc, v, Posicao(v), 1 - k, 1 - 0.4 * k, Cores(Destaque.Remocao), Cores(Destaque.Remocao), 0, null, null);
+        }
+
+        // Nós da árvore.
+        double kCor = Faixa(0, 0.45, t);
+        foreach (var no in Nos(_atual.Foto))
+        {
+            int v = no.Valor;
+            _atual.Destaques.TryGetValue(v, out var dNovo);
+            bool novo = entrando.Contains(v);
+            var dVelho = novo ? dNovo : (_anterior.Destaques.TryGetValue(v, out var dv) ? dv : Destaque.Nenhum);
+            int? fatorVelho = _fatoresAntes.TryGetValue(v, out var fv) ? fv : null;
+
+            double escala = novo ? 0.3 + 0.7 * ComQuique(Math.Min(1, t * 1.2)) : 1;
+            double opac = novo ? Faixa(0, 0.35, t) : 1;
+            DesenharNo(dc, v, Posicao(v), opac, escala, Cores(dVelho), Cores(dNovo), kCor, fatorVelho, no.Fator);
+        }
+
+        DesenharRastro(dc);
+        DesenharCursor(dc);
+
+        if (_atual.Foto is null)
+            Escrever(dc, "Árvore vazia. Digite números no campo de cima e aperte Enter.",
+                     new Point(ActualWidth / 2, ActualHeight / 2 - 10), 14, B("Arvore.Fator"), centralizar: true);
+    }
+
+    private void Linha(DrawingContext dc, (int pai, int filho) aresta, Brush cor, double opacidade)
+    {
+        if (opacidade <= 0.01) return;
+        var pa = ParaTela(Posicao(aresta.pai));
+        var pb = ParaTela(Posicao(aresta.filho));
+        var dir = pb - pa;
+        double r = Raio * _zoom;
+        if (dir.Length <= 2 * r) return;
+        dir.Normalize();
+        dc.PushOpacity(opacidade);
+        dc.DrawLine(new Pen(cor, 1.5), pa + dir * r, pb - dir * r);
+        dc.Pop();
+    }
+
+    private void DesenharNo(DrawingContext dc, int valor, Point mundo, double opacidade, double escala,
+                            (Color fundo, Color borda, Color texto) de, (Color fundo, Color borda, Color texto) para,
+                            double k, int? fatorVelho, int? fatorNovo)
+    {
+        if (opacidade <= 0.01) return;
+        var centro = ParaTela(mundo);
+        double r = Raio * _zoom * escala;
+        var fundo = new SolidColorBrush(Misturar(de.fundo, para.fundo, k));
+        var borda = new Pen(new SolidColorBrush(Misturar(de.borda, para.borda, k)), 1.6);
+        var texto = new SolidColorBrush(Misturar(de.texto, para.texto, k));
+
+        dc.PushOpacity(opacidade);
+
+        // Anel vermelho em volta de nó desbalanceado (|fator| > 1).
+        double ruimAntes = fatorVelho is int fa && Math.Abs(fa) > 1 ? 1 : 0;
+        double ruimAgora = fatorNovo is int fn && Math.Abs(fn) > 1 ? 1 : 0;
+        double anel = ruimAntes + (ruimAgora - ruimAntes) * k;
+        if (anel > 0.01)
+        {
+            dc.PushOpacity(anel * 0.55);
+            dc.DrawEllipse(null, new Pen(B("Arvore.FatorRuim"), 2), centro, r + 6 * _zoom, r + 6 * _zoom);
             dc.Pop();
         }
 
-        // Arestas da árvore nova
-        foreach (var (pai, filho) in Arestas(_atual.Foto))
-        {
-            bool nova = entrando.Contains(filho);
-            if (nova) dc.PushOpacity(e);
-            Linha(dc, PosAtual(pai), PosAtual(filho));
-            if (nova) dc.Pop();
-        }
-
-        // Nós que saíram
-        foreach (var v in saindo)
-            DesenharNo(dc, v, null, _de[v], 1 - e, Destaque.Remocao);
-
-        // Nós da árvore nova
-        foreach (var no in Nos(_atual.Foto))
-        {
-            double opacidade = entrando.Contains(no.Valor) ? e : 1;
-            _atual.Destaques.TryGetValue(no.Valor, out var d);
-            DesenharNo(dc, no.Valor, no.Fator, PosAtual(no.Valor), opacidade, d);
-        }
-
-        if (_atual.Seta is { } seta && _para.ContainsKey(seta.Subiu) && _para.ContainsKey(seta.Desceu))
-            DesenharSeta(dc, seta, PosAtual(seta.Subiu), PosAtual(seta.Desceu), e);
-
-        if (_atual.Foto is null)
-            Escrever(dc, "Árvore vazia. Digite números no campo de cima e aperte Enter.", new Point(ActualWidth / 2, ActualHeight / 2 - 10), 14, TextoFator, centralizar: true);
-    }
-
-    private Brush PontaSeta => B("Arvore.Seta");
-    private Pen PenSeta => new(PontaSeta, 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-
-    /// <summary>
-    /// Arco com ponta de seta em volta do meio da aresta "subiu–desceu", crescendo junto com a animação.
-    /// Horária = rotação à direita, anti-horária = rotação à esquerda. Fica por cima da árvore.
-    /// </summary>
-    private void DesenharSeta(DrawingContext dc, Seta seta, Point subiu, Point desceu, double progresso)
-    {
-        var a = ParaTela(subiu);
-        var b = ParaTela(desceu);
-        var centro = new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2);
-        double raio = (a - b).Length / 2 + Raio * _zoom * 0.7;
-        if (raio < 4) return;
-
-        // Ângulos em graus na tela (y para baixo): 270° é "em cima".
-        // Direita: passa por cima da esquerda para a direita (horário). Esquerda: o contrário.
-        const double inicio = 205, fim = 335;
-        double de = seta.Horaria ? inicio : fim;
-        double ate = de + (seta.Horaria ? 1 : -1) * (fim - inicio) * Math.Max(0.02, Math.Pow(progresso, 0.6));
-
-        Point NoArco(double graus) => new(centro.X + raio * Math.Cos(graus * Math.PI / 180), centro.Y + raio * Math.Sin(graus * Math.PI / 180));
-        var p0 = NoArco(de);
-        var p1 = NoArco(ate);
-
-        var arco = new StreamGeometry();
-        using (var g = arco.Open())
-        {
-            g.BeginFigure(p0, false, false);
-            g.ArcTo(p1, new Size(raio, raio), 0, Math.Abs(ate - de) > 180, seta.Horaria ? SweepDirection.Clockwise : SweepDirection.Counterclockwise, true, true);
-        }
-        arco.Freeze();
-
-        // Ponta: tangente ao arco no ponto final.
-        double rad = ate * Math.PI / 180;
-        var tangente = seta.Horaria ? new Vector(-Math.Sin(rad), Math.Cos(rad)) : new Vector(Math.Sin(rad), -Math.Cos(rad));
-        var normal = new Vector(-tangente.Y, tangente.X);
-        double t = 9 * Math.Max(0.6, _zoom);
-        var ponta = new StreamGeometry();
-        using (var g = ponta.Open())
-        {
-            g.BeginFigure(p1 + tangente * t, true, true);
-            g.LineTo(p1 - tangente * t * 0.4 + normal * t * 0.75, false, false);
-            g.LineTo(p1 - tangente * t * 0.4 - normal * t * 0.75, false, false);
-        }
-        ponta.Freeze();
-
-        dc.PushOpacity(0.9);
-        dc.DrawGeometry(null, PenSeta, arco);
-        dc.DrawGeometry(PontaSeta, null, ponta);
-        dc.Pop();
-
-        // Rótulo do sentido, acima do arco.
-        Escrever(dc, seta.Horaria ? "gira à direita" : "gira à esquerda", new Point(centro.X, centro.Y - raio - 13 * Math.Max(0.8, _zoom)),
-                 11.5 * Math.Max(0.8, _zoom), PontaSeta, centralizar: true, negrito: true);
-    }
-
-    private void Linha(DrawingContext dc, Point a, Point b)
-    {
-        var pa = ParaTela(a);
-        var pb = ParaTela(b);
-        var dir = pb - pa;
-        if (dir.Length < 1) return;
-        dir.Normalize();
-        double r = Raio * _zoom;
-        dc.DrawLine(Aresta, pa + dir * r, pb - dir * r);
-    }
-
-    private void DesenharNo(DrawingContext dc, int valor, int? fator, Point mundo, double opacidade, Destaque destaque)
-    {
-        if (opacidade <= 0.01) return;
-        var (fundo, borda, texto) = EstiloDe(destaque);
-        var centro = ParaTela(mundo);
-        double r = Raio * _zoom;
-
-        dc.PushOpacity(opacidade);
         dc.DrawEllipse(fundo, borda, centro, r, r);
-        Escrever(dc, valor.ToString(CultureInfo.InvariantCulture), centro, 13 * _zoom, texto, centralizar: true, negrito: true);
+        Escrever(dc, valor.ToString(CultureInfo.InvariantCulture), centro, 13.5 * _zoom * escala, texto, centralizar: true, negrito: true);
 
-        if (fator is int f)
+        // Fator: troca com um cruzamento suave quando muda.
+        var lugar = new Point(centro.X + r * 0.92, centro.Y - r * 1.3);
+        if (fatorVelho is int fvel && fatorNovo is int fnov && fvel != fnov)
         {
-            string txt = f > 0 ? $"+{f}" : f < 0 ? $"−{-f}" : "0";
-            bool ruim = Math.Abs(f) > 1;
-            Escrever(dc, txt, new Point(centro.X + r * 0.95, centro.Y - r * 1.25), (ruim ? 12 : 10.5) * _zoom,
-                     ruim ? FatorRuim : TextoFator, centralizar: false, negrito: ruim);
+            dc.PushOpacity(1 - k); EscreverFator(dc, fvel, lugar); dc.Pop();
+            dc.PushOpacity(k); EscreverFator(dc, fnov, lugar); dc.Pop();
+        }
+        else if (fatorNovo is int f) EscreverFator(dc, f, lugar);
+
+        dc.Pop();
+    }
+
+    private void EscreverFator(DrawingContext dc, int f, Point lugar)
+    {
+        string txt = f > 0 ? $"+{f}" : f < 0 ? $"−{-f}" : "0";
+        bool ruim = Math.Abs(f) > 1;
+        Escrever(dc, txt, lugar, (ruim ? 12.5 : 11) * _zoom, ruim ? B("Arvore.FatorRuim") : B("Arvore.Fator"),
+                 centralizar: false, negrito: ruim);
+    }
+
+    /// <summary>Rastro fino seguindo o arco do nó que sobe na rotação; aparece e some durante o giro.</summary>
+    private void DesenharRastro(DrawingContext dc)
+    {
+        if (_centroGiro is not Point c || _noDoRastro is not int v || _t >= 1) return;
+        if (!_de.TryGetValue(v, out var a) || !_para.ContainsKey(v)) return;
+
+        double brilho = Math.Sin(Math.PI * _t);
+        if (brilho < 0.02) return;
+
+        // Pontos do arco percorrido até agora, um pouco por fora do caminho do nó.
+        var pontos = new List<Point>();
+        double tAtual = _t;
+        for (int i = 0; i <= 24; i++)
+        {
+            _t = tAtual * i / 24.0;
+            var p = Posicao(v);
+            var fora = p - c;
+            if (fora.Length > 0.1) { fora.Normalize(); p += fora * (Raio + 9); }
+            pontos.Add(ParaTela(p));
+        }
+        _t = tAtual;
+        if ((pontos[^1] - pontos[0]).Length < 6) return;
+
+        var geo = new StreamGeometry();
+        using (var g = geo.Open())
+        {
+            g.BeginFigure(pontos[0], false, false);
+            g.PolyLineTo(pontos.Skip(1).ToList(), true, true);
+        }
+        geo.Freeze();
+
+        var cor = B("Arvore.Seta");
+        dc.PushOpacity(0.75 * brilho);
+        dc.DrawGeometry(null, new Pen(cor, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }, geo);
+
+        // Ponta pequena no fim do rastro.
+        var dir = pontos[^1] - pontos[^3];
+        if (dir.Length > 0.5)
+        {
+            dir.Normalize();
+            var n = new Vector(-dir.Y, dir.X);
+            double s = 6;
+            var ponta = new StreamGeometry();
+            using (var g = ponta.Open())
+            {
+                g.BeginFigure(pontos[^1] + dir * s, true, true);
+                g.LineTo(pontos[^1] - dir * s * 0.5 + n * s * 0.8, false, false);
+                g.LineTo(pontos[^1] - dir * s * 0.5 - n * s * 0.8, false, false);
+            }
+            ponta.Freeze();
+            dc.DrawGeometry(cor, null, ponta);
         }
         dc.Pop();
+    }
+
+    /// <summary>Anel da busca: anda do nó anterior até o atual pela aresta.</summary>
+    private void DesenharCursor(DrawingContext dc)
+    {
+        if (_atual.Cursor is not int alvo || !_para.TryGetValue(alvo, out var pAlvo)) return;
+        double e = Suave(_t);
+        Point pos;
+        double escala = 1;
+        if (_anterior.Cursor is int origem && _para.TryGetValue(origem, out var pOrigem))
+            pos = pOrigem + (pAlvo - pOrigem) * e;
+        else
+        {
+            pos = pAlvo;
+            escala = 1.6 - 0.6 * e;   // primeiro anel "fecha" sobre a raiz
+        }
+        var centro = ParaTela(pos);
+        double r = (Raio + 7) * _zoom * escala;
+        dc.DrawEllipse(null, new Pen(B("Arvore.Caminho.Borda"), 2.4), centro, r, r);
     }
 
     private void Escrever(DrawingContext dc, string s, Point p, double tamanho, Brush cor, bool centralizar, bool negrito = false)
@@ -410,6 +542,13 @@ public sealed class VisaoArvore : FrameworkElement
             if (n.Esquerda is not null) yield return (n.Valor, n.Esquerda.Valor);
             if (n.Direita is not null) yield return (n.Valor, n.Direita.Valor);
         }
+    }
+
+    private static int? PaiDe(NoFoto<int>? raiz, int valor)
+    {
+        foreach (var (pai, filho) in Arestas(raiz))
+            if (filho == valor) return pai;
+        return null;
     }
 
     // ---------- Zoom e arraste ----------

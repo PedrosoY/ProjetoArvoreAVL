@@ -76,7 +76,7 @@ public partial class MainWindow : Window
             string comparacao = valor == atual ? $"{valor} = {atual}"
                               : valor < atual ? $"{valor} < {atual}, vai para a esquerda"
                               : $"{valor} > {atual}, vai para a direita";
-            Visao.Enfileirar(new Quadro(foto, destaques, $"Buscando {valor}: {comparacao}", MoverNos: false));
+            Visao.Enfileirar(new Quadro(foto, destaques, $"Buscando {valor}: {comparacao}", Cursor: atual));
         }
 
         var final = busca.Caminho.ToDictionary(v => v, _ => Destaque.Caminho);
@@ -84,7 +84,7 @@ public partial class MainWindow : Window
         string texto = busca.Encontrado
             ? $"{valor} encontrado em {busca.Caminho.Count} comparaç{(busca.Caminho.Count == 1 ? "ão" : "ões")}"
             : $"{valor} não está na árvore (caminho: {string.Join(" → ", busca.Caminho)})";
-        var quadroFinal = new Quadro(foto, final, texto, MoverNos: false);
+        var quadroFinal = new Quadro(foto, final, texto, MoverNos: false, Cursor: busca.Caminho[^1]);
         Visao.Enfileirar(quadroFinal);
         Registrar(Categoria.Busca, texto, quadroFinal);
     }
@@ -102,6 +102,9 @@ public partial class MainWindow : Window
                 _ => Destaque.Nenhum,
             };
             var destaques = passo.Destaques.Distinct().ToDictionary(v => v, _ => tipo);
+            // Remoção com dois filhos: o sucessor aparece em outra cor que o nó removido.
+            if (passo.Tipo == TipoPasso.Remocao && passo.Destaques.Count >= 2)
+                destaques[passo.Destaques[1]] = Destaque.Caminho;
 
             // Mostra quem ficou desbalanceado antes da rotação.
             string legenda = passo.Descricao;
@@ -357,6 +360,8 @@ public partial class MainWindow : Window
     private void Anterior_Click(object sender, RoutedEventArgs e)
     {
         int i = VendoHistorico ? _indice - 1 : _registro.Count - 1;
+        // Saindo da árvore atual: se o último passo já é igual a ela, pula ele (senão nada mudaria na tela).
+        if (!VendoHistorico && i >= 1 && Equals(_registro[i].Quadro?.Foto, _arvore.Foto())) i--;
         if (i >= 0) MostrarPasso(i);
     }
 
