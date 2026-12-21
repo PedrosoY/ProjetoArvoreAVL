@@ -367,6 +367,11 @@ public partial class MainWindow : Window
         Visao.InvalidateVisual();
     }
 
+    private void Pausa_Changed(object sender, RoutedEventArgs e)
+    {
+        if (Visao is not null) Visao.Pausada = BotaoPausa.IsChecked == true;
+    }
+
     private void Velocidade_Checked(object sender, RoutedEventArgs e)
     {
         if (Visao is not null && sender is RadioButton { Tag: string t })
@@ -468,6 +473,7 @@ public partial class MainWindow : Window
             case Key.Left: Anterior_Click(sender, e); e.Handled = true; break;
             case Key.Right: Proximo_Click(sender, e); e.Handled = true; break;
             case Key.Escape when VendoHistorico: IrParaAtual(animar: true); e.Handled = true; break;
+            case Key.Space: BotaoPausa.IsChecked = BotaoPausa.IsChecked != true; e.Handled = true; break;
         }
     }
 

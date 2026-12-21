@@ -171,6 +171,7 @@ public sealed class VisaoArvore : FrameworkElement
         if (_rodando) return;
         _rodando = true;
         _inicioQuadro = TimeSpan.Zero;
+        _ultimoTempo = TimeSpan.Zero;
         CompositionTarget.Rendering += AoRenderizar;
     }
 
@@ -181,17 +182,25 @@ public sealed class VisaoArvore : FrameworkElement
     }
 
     private double DuracaoMovimento =>
-        (_centroGiro is not null ? 1050 : _atual.Bola is not null ? 480 : _atual.Cursor is not null ? 420 : 650) / Velocidade;
+        (_centroGiro is not null ? 1050 : _atual.Bola is not null ? 760 : _atual.Cursor is not null ? 420 : 650) / Velocidade;
     private double DuracaoPausa =>
         (_atual.Bola is { VaiPara: not null } ? 150 : _atual.Bola is not null ? 420 : _atual.Cursor is not null ? 300 : 520) / Velocidade;
+
+    /// <summary>Congela a animação onde está (o relógio do quadro não anda enquanto pausada).</summary>
+    public bool Pausada { get; set; }
+    private TimeSpan _ultimoTempo;
 
     private void AoRenderizar(object? sender, EventArgs e)
     {
         var agora = ((RenderingEventArgs)e).RenderingTime;
         if (_inicioQuadro == TimeSpan.Zero) _inicioQuadro = agora;
+        if (Pausada && _ultimoTempo != TimeSpan.Zero) _inicioQuadro += agora - _ultimoTempo;
+        _ultimoTempo = agora;
+        if (Pausada) return;
         double ms = (agora - _inicioQuadro).TotalMilliseconds;
 
-        double movimento = _atual.MoverNos ? DuracaoMovimento : 0;
+        // A bola e o anel andam mesmo quando os nós ficam parados.
+        double movimento = _atual.MoverNos || _atual.Bola is not null || _atual.Cursor is not null ? DuracaoMovimento : 0;
         _t = movimento <= 0 ? 1 : Math.Min(1, ms / movimento);
         double e2 = Suave(_t);
         _zoom = _zoomDe + (_zoomPara - _zoomDe) * e2;
@@ -540,13 +549,35 @@ public sealed class VisaoArvore : FrameworkElement
     private void DesenharBola(DrawingContext dc)
     {
         if (_atual.Bola is not { } bola || !_para.ContainsKey(bola.No)) return;
-        double e = Suave(_t);
         var alvo = LugarDaBola(bola, Posicao);
-        var origem = _bolaDe ?? alvo - new Vector(0, EspacoY * 0.6);
-        var meio = Meio(origem, alvo) - new Vector(0, Math.Min(30, (alvo - origem).Length * 0.25));
-        double u = 1 - e;
-        var pos = new Point(u * u * origem.X + 2 * u * e * meio.X + e * e * alvo.X,
-                            u * u * origem.Y + 2 * u * e * meio.Y + e * e * alvo.Y);
+        Point pos;
+        if (_bolaDe is Point origem && _anterior.Bola is { } velha && _para.ContainsKey(velha.No))
+        {
+            // Caminha: sai do lado do nó, segue pela aresta até o próximo e para do lado dele,
+            // dando pulinhos pelo caminho.
+            var caminho = CaminhoDaBola(origem, _para[velha.No], bola, alvo);
+            double total = 0;
+            for (int k = 1; k < caminho.Count; k++) total += (caminho[k] - caminho[k - 1]).Length;
+            double dist = Suave(_t) * total;
+            pos = caminho[^1];
+            for (int k = 1; k < caminho.Count; k++)
+            {
+                double trecho = (caminho[k] - caminho[k - 1]).Length;
+                if (dist <= trecho || k == caminho.Count - 1)
+                {
+                    pos = caminho[k - 1] + (caminho[k] - caminho[k - 1]) * (trecho <= 0 ? 1 : Math.Min(1, dist / trecho));
+                    break;
+                }
+                dist -= trecho;
+            }
+            int pulos = Math.Max(1, (int)Math.Round(total / 26));
+            pos -= new Vector(0, Math.Abs(Math.Sin(Suave(_t) * pulos * Math.PI)) * 5);
+        }
+        else
+        {
+            // Primeira comparação: a bola cai de cima até o lado da raiz.
+            pos = alvo - new Vector(0, EspacoY * 0.6 * (1 - ComQuique(_t)));
+        }
         double opac = _bolaDe is null ? Faixa(0, 0.4, _t) : 1;
 
         var (fundo, borda, texto) = Cores(Destaque.Novo);
@@ -565,6 +596,29 @@ public sealed class VisaoArvore : FrameworkElement
             dc.Pop();
         }
         dc.Pop();
+    }
+
+    /// <summary>
+    /// Pontos por onde a bola passa: do lado do nó anterior, encosta na aresta,
+    /// desce por ela e chega ao lado do próximo nó (ou ao lugar vazio).
+    /// </summary>
+    private List<Point> CaminhoDaBola(Point origem, Point noVelho, Bola bola, Point alvo)
+    {
+        var pts = new List<Point> { origem };
+        var destino = bola.VaiPara is null ? Posicao(bola.No) : alvo;
+        var dir = destino - noVelho;
+        if (dir.Length < 1) { pts.Add(alvo); return pts; }
+        dir.Normalize();
+        // um pouco ao lado da aresta, para não passar por cima dos nós
+        var lado = new Vector(-dir.Y, dir.X) * (Raio * 0.9);
+        if (Vector.Multiply(lado, origem - noVelho) < 0) lado = -lado;
+        pts.Add(noVelho + dir * (Raio * 1.4) + lado);
+        if (bola.VaiPara is null)
+        {
+            pts.Add(destino - dir * (Raio * 1.6) + lado);
+        }
+        pts.Add(alvo);
+        return pts;
     }
 
     /// <summary>Anel da busca: anda do nó anterior até o atual pela aresta.</summary>

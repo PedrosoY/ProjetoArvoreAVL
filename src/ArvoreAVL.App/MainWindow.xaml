@@ -71,6 +71,8 @@
                         <RadioButton Content="2x" Tag="2" GroupName="vel" Style="{StaticResource Segmento}" Checked="Velocidade_Checked"/>
                     </StackPanel>
                 </Border>
+                <ToggleButton x:Name="BotaoPausa" Style="{StaticResource BotaoPausa}" Margin="6,0,0,0"
+                              Checked="Pausa_Changed" Unchecked="Pausa_Changed" ToolTip="Pausar a animação (Espaço)"/>
             </StackPanel>
         </DockPanel>
 

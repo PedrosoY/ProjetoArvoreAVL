@@ -38,7 +38,7 @@ dotnet test
   passo para ver a árvore naquele momento, ou use as setas ◀ ▶ nos lados do desenho
   (ou ← → no teclado). **Esc** volta para a árvore atual.
 - Roda do mouse dá zoom, arrastar move o desenho, **Centralizar** volta ao normal.
-- **Velocidade** (0,5x / 1x / 2x) controla a animação; **Pular animação** vai direto ao fim.
+- **Velocidade** (0,5x / 1x / 2x) controla a animação; o botão ❚❚ ao lado (ou Espaço, com o campo vazio) pausa e continua; **Pular animação** vai direto ao fim.
 - **Animações ▾** (no topo) liga ou desliga cada parte: o valor descendo e comparando na inserção, a procura do nó e do sucessor na remoção, o giro em arco, o rastro, o anel vermelho e os fatores.
 - **Abrir .txt** executa um arquivo de comandos (veja `exemplo.txt`):
 
